@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Motherboard lab</title>
+<meta name="claude:search" content="An interactive 3D motherboard identification lab for studying PC hardware and the CompTIA A+ Core 1 exam. Learners orbit a realistically modelled ATX desktop board, drag labels such as PCIe x16, SATA, CMOS battery and front panel header onto the right components, and tap any term for a plain-language explanation, full acronym and bench tips. A troubleshooting mode gives symptoms to diagnose by clicking the board.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a calm, exacting bench instructor; plain words, real-world tips.
+   IDEA: a real desktop board floating in a dark studio, product-page style.
+   PICTURE: the 3D motherboard itself, centred on black.
+   COLOUR and TYPE: near-black surfaces, hairline borders, white type, ESD-amber highlight; Inter.
+   LAYOUT: floating top nav; board centred; explainer card right; stacks under 900px. */
+:root{color-scheme:dark;--bg:#000;--panel:#0c0d0f;--panel2:#121316;--line:rgba(255,255,255,.08);--line2:rgba(255,255,255,.14);--ink:#f4f5f6;--mute:#8d939b;--acc:#f2b705;--acc-ink:#ffd149;--ok:#45d18a;--bad:#ff6b6b;--chip:#16171a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.topwrap{position:relative;z-index:10;padding:14px 16px 0}
+.top{max-width:1240px;margin:0 auto;display:flex;align-items:center;gap:12px 20px;flex-wrap:wrap;padding:9px 10px 9px 16px;background:linear-gradient(180deg,rgba(28,29,33,.86),rgba(16,17,20,.86));border:1px solid var(--line);border-radius:16px;box-shadow:0 1px 0 rgba(255,255,255,.05) inset,0 10px 40px rgba(0,0,0,.6);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);min-height:58px}
+.brand{display:flex;align-items:center;gap:10px;flex:1 1 0}
+.brand svg{flex:none}
+.brand h1{font-size:15px;line-height:1.1;margin:0;font-weight:600;letter-spacing:-.01em}
+.brand p{margin:2px 0 0;font-size:12px;color:var(--mute)}
+.modes{display:flex;gap:2px;flex:none}
+.modes button{border:0;background:none;padding:8px 14px;border-radius:9px;font-weight:500;font-size:14px;cursor:pointer;min-height:38px;color:var(--mute);transition:color .15s,background .15s}
+.modes button:hover{color:var(--ink)}
+.modes button[aria-selected=true]{background:rgba(255,255,255,.08);color:var(--ink)}
+.right{flex:1 1 0;display:flex;justify-content:flex-end}
+#stats{font-size:13px;color:var(--mute);white-space:nowrap;background:#f4f5f6;color:#111;border-radius:9px;padding:8px 12px;font-weight:500}
+#stats b{color:#000;font-weight:700}
+</style>
+<div class="topwrap">
+<header class="top">
+  <div class="brand">
+    <svg width="30" height="30" viewBox="0 0 38 38" aria-hidden="true"><rect x="2" y="2" width="34" height="34" rx="8" fill="#1d5c36"/><rect x="12" y="9" width="12" height="12" rx="1.5" fill="#c9ced4"/><rect x="14.5" y="11.5" width="7" height="7" fill="#d4af37"/><rect x="27" y="6" width="2.5" height="18" fill="#f2b705"/><rect x="31" y="6" width="2.5" height="18" fill="#9aa1aa"/><rect x="6" y="26" width="23" height="2.6" fill="#15171a"/><rect x="6" y="31" width="13" height="2.6" fill="#15171a"/></svg>
+    <div><h1>Motherboard lab</h1><p>CompTIA A+ Core 1 (220-1201)</p></div>
+  </div>
+  <nav class="modes" role="tablist" aria-label="Lab mode">
+    <button role="tab" data-mode="learn" aria-selected="true">Explore</button>
+    <button role="tab" data-mode="lab" aria-selected="false">Label lab</button>
+    <button role="tab" data-mode="fix" aria-selected="false">Troubleshoot</button>
+  </nav>
+  <div class="right"><div id="stats" aria-live="polite"></div></div>
+</header>
+</div>
+
+<style>
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 400px;height:calc(100dvh - 72px);min-height:560px}
+.stage{position:relative;overflow:hidden;background:radial-gradient(60% 55% at 50% 52%,#15171b 0%,#08090a 55%,#000 100%)}
+#c{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#c.pt{cursor:pointer}
+#tags{position:absolute;inset:0;pointer-events:none}
+.tag{position:absolute;left:0;top:0;transform:translate(-50%,-100%);pointer-events:auto;cursor:pointer;background:rgba(12,13,15,.9);color:#fff;font:600 12px/1.2 Inter,sans-serif;padding:5px 9px;border-radius:7px;white-space:nowrap;border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(6px)}
+.tag::after{content:"";position:absolute;left:50%;bottom:-6px;width:1px;height:6px;background:rgba(255,255,255,.4);transform:translateX(-50%)}
+.tag.ok{border-color:var(--ok)}
+.tag.sel{background:var(--acc);color:#1a1400;border-color:var(--acc)}
+.tag.sel::after{background:var(--acc)}
+.hud{position:absolute;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.hud.br{left:50%;bottom:18px;transform:translateX(-50%);justify-content:center;width:max-content;max-width:calc(100% - 24px)}
+.hud.tl{left:50%;top:14px;transform:translateX(-50%);font-size:12.5px;color:var(--mute);white-space:nowrap}
+.hud button,.tog{background:#e9eaec;color:#111;border:1px solid rgba(255,255,255,.2);border-radius:10px;padding:8px 13px;font-size:13px;font-weight:600;cursor:pointer;min-height:38px;display:inline-flex;align-items:center;gap:7px;box-shadow:0 6px 20px rgba(0,0,0,.45)}
+.hud button:hover,.tog:hover{background:#fff}
+.tog{background:rgba(24,25,28,.92);color:var(--ink);border-color:var(--line2)}
+.tog:hover{background:rgba(34,35,39,.95)}
+.tog input{width:16px;height:16px;accent-color:var(--acc);margin:0}
+#toast{position:absolute;left:50%;bottom:76px;transform:translate(-50%,12px);max-width:min(560px,calc(100% - 28px));background:rgba(18,19,22,.96);border:1px solid var(--line2);border-left:4px solid var(--acc);border-radius:12px;padding:11px 14px;font-size:14.5px;box-shadow:0 12px 36px rgba(0,0,0,.6);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:5}
+#toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto;cursor:pointer}
+#toast.ok{border-left-color:var(--ok)}#toast.bad{border-left-color:var(--bad)}
+#toast b{display:block;margin-bottom:2px}
+#loading{position:absolute;inset:0;display:grid;place-items:center;font-weight:500;color:var(--mute)}
+.hovername{position:absolute;pointer-events:none;background:rgba(12,13,15,.92);border:1px solid var(--line2);color:#fff;font-size:12.5px;font-weight:600;padding:4px 8px;border-radius:7px;display:none;white-space:nowrap;z-index:4}
+#ghost{position:fixed;left:0;top:0;z-index:50;pointer-events:none;display:none;background:var(--acc);color:#1a1400;font-weight:700;font-size:14px;padding:8px 13px;border-radius:9px;box-shadow:0 10px 26px rgba(0,0,0,.5);transform:translate(-50%,-130%)}
+</style>
+<main class="wrap">
+<section class="stage" id="stage" aria-label="3D motherboard">
+  <canvas id="c"></canvas>
+  <div id="tags"></div>
+  <div id="loading">Loading the 3D bench…</div>
+  <div class="hud tl" id="hint">Left-drag to orbit · scroll to zoom toward the pointer · middle- or right-drag to move around · pinch and two fingers on touch</div>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <div class="hovername" id="hovername"></div>
+  <div class="hud br">
+    <button data-view="home">Reset view</button>
+    <button data-view="top">Top down</button>
+    <button data-view="side">Low angle</button>
+    <label class="tog"><input type="checkbox" id="silk" checked> Silkscreen</label>
+    <label class="tog" id="allTagsWrap"><input type="checkbox" id="allTags"> All labels</label>
+  </div>
+</section>
+
+<style>
+#side{display:flex;flex-direction:column;margin:12px 16px 16px 0;background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 1px 0 rgba(255,255,255,.04) inset}
+#info{flex:0 1 auto;max-height:56%;overflow:auto;padding:20px 22px 16px;border-bottom:1px solid var(--line)}
+#panel{flex:1 1 auto;overflow:auto;padding:16px 22px 24px}
+#info h2{font-size:21px;line-height:1.2;margin:0 0 10px;font-weight:600;letter-spacing:-.015em}
+#info h3{font-size:12px;margin:16px 0 5px;color:var(--mute);font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+#info p{margin:0 0 8px;color:#d6d9dd}
+#info ul{margin:4px 0 8px;padding-left:18px;color:#d6d9dd}
+#info li{margin:0 0 6px;font-size:14.5px}
+.acr{display:grid;gap:5px;margin:0 0 12px;padding:10px 12px;background:var(--chip);border:1px solid var(--line);border-radius:10px}
+.acr div{display:flex;gap:10px;align-items:baseline;font-size:14px}
+.acr dt{font-weight:700;color:var(--acc-ink);flex:none;min-width:4.6em}
+.acr dd{margin:0}
+.obj{font-size:13px;color:var(--mute)!important;border-top:1px solid var(--line);padding-top:10px;margin-top:12px!important}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.btn{border:1px solid var(--line2);background:var(--chip);border-radius:10px;padding:8px 13px;font-weight:600;font-size:14px;cursor:pointer;min-height:40px}
+.btn:hover{background:#1e1f23}
+.btn.pri{background:#f4f5f6;border-color:#f4f5f6;color:#0b0b0c}
+.btn.pri:hover{background:#fff}
+.locked{background:var(--chip);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px;color:var(--mute)!important}
+.kick{font-size:12px;color:var(--mute)!important;margin:0 0 6px!important;text-transform:uppercase;letter-spacing:.07em;font-weight:600}
+.muted{color:var(--mute)!important;font-size:14px}
+</style>
+<aside id="side">
+  <section id="info" aria-live="polite"></section>
+  <section id="panel"></section>
+</aside>
+</main>
+
+<style>
+.ptitle{font-size:14px;font-weight:600;margin:0 0 10px}
+.search{width:100%;font:inherit;font-size:15px;padding:10px 12px;border-radius:10px;border:1px solid var(--line2);background:var(--chip);color:var(--ink);margin-bottom:14px;min-height:42px}
+.search::placeholder{color:#6b7178}
+.tray{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:16px}
+.chip{border:1px solid var(--line2);background:var(--chip);border-radius:9px;padding:7px 11px;font-weight:500;font-size:13.5px;cursor:pointer;min-height:38px;user-select:none;-webkit-user-select:none;text-align:left;transition:border-color .12s,background .12s}
+.lab .chip{touch-action:none;cursor:grab}
+.chip:hover{border-color:rgba(255,255,255,.35);background:#1c1d21}
+.chip.armed{background:var(--acc);border-color:var(--acc);color:#1a1400}
+.chip.cur{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.chip.done{opacity:.55;cursor:pointer}
+.chip.done::before{content:"✓ ";color:var(--ok)}
+.chip.hinted:not(.done)::after{content:" ·hint";font-weight:500;color:var(--mute);font-size:12px}
+.bin{border:1px dashed var(--line2);border-radius:12px;padding:12px 14px;margin:4px 0 16px;transition:background .15s,border-color .15s;cursor:pointer}
+.bin.over{border-color:var(--acc);background:#221d0c}
+.bin b{display:block}
+.bin .muted{margin:2px 0 8px}
+.bar{height:6px;background:#1b1c20;border-radius:6px;overflow:hidden;margin:6px 0 14px}
+.bar i{display:block;height:100%;background:var(--ok);border-radius:6px;transition:width .3s}
+.scen{background:var(--chip);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:12px}
+.scen .q{font-size:16.5px;line-height:1.45;margin:4px 0 8px;font-weight:500}
+.fb{border-radius:10px;padding:10px 12px;margin:10px 0;font-size:14.5px}
+.fb.ok{background:#0f2a1c;border:1px solid var(--ok)}
+.fb.bad{background:#2e1414;border:1px solid var(--bad)}
+.grp{font-size:12px;color:var(--mute);margin:4px 0 8px;font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+.done-card{background:var(--chip);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+.done-card .big{font-size:40px;font-weight:700;line-height:1}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:#2a2c31;border-radius:10px;border:3px solid var(--panel)}::-webkit-scrollbar-track{background:transparent}
+@media(max-width:1240px){.hud.tl{display:none}}
+@media(max-width:1000px){.brand p{display:none}}
+@media(max-width:900px){
+  .wrap{grid-template-columns:minmax(0,1fr);height:auto}
+  .stage{height:64vh;min-height:380px}
+  #side{margin:12px;overflow:visible}
+  #info{max-height:none}
+  #panel{overflow:visible}
+  .hud button,.tog{padding:7px 10px;font-size:12.5px;min-height:36px}
+  .hud.br{bottom:12px;gap:6px}
+}
+@media(max-width:640px){.top{justify-content:center}.brand,.right{flex:1 1 100%;justify-content:center}.modes button{padding:8px 10px;font-size:13.5px}#toast{bottom:110px}}
+</style>
+<div id="ghost"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/environments/RoomEnvironment.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/geometries/RoundedBoxGeometry.js"></script>
+<script>
+{
+/* ---------------- Content ---------------- */
+const T=[
+{id:'cpu',c:'CPU socket',name:'CPU socket',acr:[['CPU','Central Processing Unit'],['LGA','Land Grid Array'],['PGA','Pin Grid Array']],
+what:'Holds the processor and connects every one of its contacts to the board’s power and data traces. The socket type decides which CPUs the board can physically accept. This one is an Intel-style LGA socket: the springy pins live in the socket and the CPU has flat pads.',
+spot:'The large square near the top-centre with a hinged metal load plate and a side lever, ringed by power components.',
+tips:['Match socket <i>and</i> chipset: a CPU that physically fits may still need a BIOS update before it will POST. Check the board vendor’s CPU support list.','Intel desktop uses LGA (pins in the socket). AMD AM4 used PGA (pins on the CPU); AM5 switched to LGA. Bent socket pins often show up as a missing memory channel or no POST.','Line up the triangle and notches, lower the CPU straight in, close the load plate. Never force it. Keep the plastic socket cover for RMA returns.','Use a thin layer or pea-sized dot of thermal paste and tighten the cooler in a cross pattern. Overheating and random shutdowns often trace back to a badly seated cooler.','Servers and workstations may be multisocket: two or more CPU sockets on one board.'],
+obj:'3.5 CPU socket types (AMD, Intel), multisocket, cooling, thermal paste · 5.1 overheating, no POST'},
+{id:'vrm',c:'VRM',name:'VRM (voltage regulator module)',acr:[['VRM','Voltage Regulator Module'],['MOSFET','Metal-Oxide-Semiconductor Field-Effect Transistor']],
+what:'Steps the PSU’s 12 V down to the roughly 1–1.5 V the CPU cores run at, while delivering well over 100 A under load. It is built from several “phases”, each a set of MOSFETs, a choke (the small grey cubes) and capacitors, sharing the work.',
+spot:'The finned aluminium heatsinks hugging the top and left sides of the CPU socket, with rows of square chokes in front of them.',
+tips:['A hot VRM throttles the CPU. The symptom is sluggish performance under sustained load even though CPU temperature looks fine.','Budget boards may not have the VRM to feed a high-core-count CPU at full speed. Check reviews or the vendor’s support list before pairing a flagship CPU with an entry board.','Tower air coolers and liquid coolers move little air across the VRM, so keep case airflow running over this area.','A faint whine from the chokes under load (“coil whine”) is usually harmless. A burning smell is not: power down.'],
+obj:'3.5 cooling, motherboard compatibility · 5.1 overheating, sluggish performance, burning smell'},
+{id:'caps',c:'Capacitors',name:'Capacitors',acr:[],
+what:'Small energy reservoirs that smooth the power feeding the CPU, memory and chipset. They soak up ripple and sudden spikes in demand so voltages stay steady.',
+spot:'Rows of small upright silver cylinders, beside the VRM to the left of the CPU socket and next to the 24-pin connector.',
+tips:['Capacitor swelling is a named exam symptom: domed or split tops, or brown crust at the base, mean the board is failing.','Failing capacitors cause random shutdowns, reboots under load, or a PC that won’t POST when cold but works once warmed up.','Modern boards use solid polymer capacitors (no liquid inside) that outlast the wet electrolytic capacitors of the early-2000s “capacitor plague”.','Replacing capacitors is board-level soldering work. In the field the fix is usually a replacement board.'],
+obj:'5.1 capacitor swelling, random shutdown, no power'},
+{id:'eps',c:'CPU power',name:'CPU power connector (8-pin EPS12V)',acr:[['EPS','Entry-level Power Supply (specification)'],['ATX12V','ATX 12-volt CPU power connector']],
+what:'A dedicated 12 V feed for the VRM, separate from the 24-pin main connector, because modern CPUs draw more current than the 24-pin can carry. Often silkscreened ATX_12V or CPU_PWR.',
+spot:'An 8-pin (2×4) connector in the top-left corner, above the VRM heatsink.',
+tips:['Classic new-build fault: fans spin and lights come on, but no POST and no display. The CPU power cable isn’t connected.','PSU cables are often 4+4 pin so they also fit older 4-pin boards. High-end boards add a second 4- or 8-pin header.','Never force a PCIe (6+2) graphics cable into this socket. Both are 8-pin but wired differently; forcing it can short 12 V to ground.','Route this cable behind the motherboard tray before you fit the board. It is hard to reach once a large cooler is installed.'],
+obj:'3.6 output 12 V, connectors · 3.5 power connectors · 5.1 no power, blank screen'},
+{id:'atx24',c:'Mainboard power',name:'Mainboard power (24-pin ATX)',acr:[['ATX','Advanced Technology Extended'],['PSU','Power Supply Unit']],
+what:'The main power input. It carries 3.3 V, 5 V and 12 V to the board, plus two control signals: PS_ON (the board tells the PSU to switch on) and PWR_OK (the PSU tells the board its voltages are stable). A 5 V standby line keeps the power button and wake-on-LAN alive while the PC is “off”.',
+spot:'The long 2×12 connector along the right edge, beside the memory slots.',
+tips:['Wire colours: orange 3.3 V, red 5 V, yellow 12 V, black ground, purple 5 V standby, green PS_ON, grey PWR_OK.','PSUs ship a 20+4 pin plug so they also fit older 20-pin boards. The extra 4 pins clip onto the side.','No power at all? Check this latch clicked home, the PSU switch is on, and the input voltage is right for the region (110–120 VAC or 220–240 VAC on older switched units).','Check rails with a power supply tester or multimeter. Shorting green to black (the “paperclip test”) only proves the PSU turns on; it doesn’t test it under load.'],
+obj:'3.6 20+4 pin motherboard connector, output 3.3 V/5 V/12 V, input voltage · 5.1 no power, random shutdown'},
+{id:'dimm',c:'Memory slots',name:'Memory slots (DIMM)',acr:[['DIMM','Dual In-line Memory Module'],['RAM','Random-access Memory'],['DDR','Double Data Rate'],['ECC','Error-correcting Code']],
+what:'Hold the system RAM: fast, volatile working memory for running programs and open data. It loses its contents when power is cut. The slots are wired directly to the memory controller inside the CPU.',
+spot:'Four long slots with clips at each end, side by side just right of the CPU socket.',
+tips:['DDR generations (DDR3, DDR4, DDR5) are keyed differently and aren’t interchangeable: the notch won’t line up.','Dual channel: fit matched pairs in the slots the manual names, usually the second and fourth from the CPU (A2 and B2). This board colour-codes them grey.','ECC memory detects and corrects single-bit errors. It needs CPU and board support and is standard in servers; most consumer boards run non-ECC.','POST beeps, a blank screen or random crashes after an upgrade: reseat the sticks, then test one at a time. Enable XMP/EXPO in UEFI to run a kit at its rated speed.'],
+obj:'3.3 DIMM vs SODIMM, DDR iterations, ECC vs non-ECC, channel configurations · 5.1 POST beeps, application crashes'},
+{id:'pcie16',c:'PCIe x16',name:'PCIe x16 slot',acr:[['PCIe','Peripheral Component Interconnect Express'],['GPU','Graphics Processing Unit']],
+what:'A full-length PCIe slot with 16 lanes. Each lane is a dedicated serial link in both directions, so the card doesn’t share bandwidth the way the old PCI bus did. The top x16 slot connects straight to the CPU and is the home for a graphics card.',
+spot:'The longest PCIe slot, wrapped in a metal shroud, with a release latch at the far end. It sits just below the first short slot.',
+tips:['Bandwidth roughly doubles each generation: about 1 GB/s per lane for Gen 3, 2 GB/s for Gen 4, 4 GB/s for Gen 5, in each direction. A Gen 5 x16 slot gives about 64 GB/s.','PCIe is backward and forward compatible: any card works in any generation, at the speed of the slower side.','Graphics cards usually need extra 6-, 8- or 16-pin PSU cables. Fans spinning but no display often means a missing PCIe power cable.','Press the latch to remove a card. Support heavy cards with a bracket so the slot doesn’t crack.'],
+obj:'3.5 PCIe connector, video card'},
+{id:'pcie8',c:'PCIe x8',name:'PCIe x8 slot',acr:[['PCIe','Peripheral Component Interconnect Express'],['RAID','Redundant Array of Independent Disks']],
+what:'Half the lanes of an x16 slot. Used for RAID and storage controllers, 10/25 Gb network cards and second graphics cards in workstations.',
+spot:'A medium-length slot, longer than x4 and shorter than x16, low in the slot area.',
+tips:['Physical length and electrical lanes differ. Many full-length slots are wired as only x8 or x4; the manual or silkscreen says something like “PCIEX16 (x8 mode)”.','Using some M.2 slots or a second graphics card can split lanes (x16 becomes x8/x8). Check the manual’s lane-sharing table.','A smaller card fits a larger slot. A larger card fits a smaller slot only if the slot has an open end.'],
+obj:'3.5 PCIe, expansion cards'},
+{id:'pcie4',c:'PCIe x4',name:'PCIe x4 slot',acr:[['PCIe','Peripheral Component Interconnect Express'],['NVMe','Non-volatile Memory Express']],
+what:'Four lanes: enough for an NVMe SSD adapter card, a capture card, a 10 Gb NIC or a multi-port USB card. Often wired to the chipset rather than to the CPU.',
+spot:'A short-to-medium slot, longer than the x1 slot, in the middle of the slot area.',
+tips:['Chipset-connected slots share the chipset’s single uplink to the CPU with SATA, USB and onboard network. Heavy traffic on all of them at once can bottleneck.','Capture cards for streaming and video ingest commonly use x4.','An x1 or x4 card is fine in an x16 slot if nothing larger needs it.'],
+obj:'3.5 PCIe, capture card, network interface card'},
+{id:'pcie1',c:'PCIe x1',name:'PCIe x1 slot',acr:[['PCIe','Peripheral Component Interconnect Express'],['NIC','Network Interface Card']],
+what:'The shortest PCIe slot, with a single lane. That is plenty for sound cards, Wi-Fi and Bluetooth cards, extra USB or serial ports, or a basic network card.',
+spot:'The tiny slot right below the memory area, above the big x16 slot.',
+tips:['A popular quick fix: add a PCIe x1 Wi-Fi card or USB 3 card to a desktop that lacks them.','Big graphics coolers often cover the slot right beneath them, so plan card order before buying.','Install the card, then its driver. Disable the matching onboard device in UEFI if they conflict (onboard audio vs a sound card, for example).'],
+obj:'3.5 PCIe, sound card, network interface card'},
+{id:'pci',c:'PCI',name:'PCI slot (conventional)',acr:[['PCI','Peripheral Component Interconnect']],
+what:'The older parallel expansion bus that PCIe replaced. All PCI slots share one 32-bit, 33 MHz bus of about 133 MB/s, so the cards compete for bandwidth. Still found on industrial and lab PCs that run legacy cards.',
+spot:'The white slot, set further in from the rear edge than the PCIe slots, near the bottom of the slot area.',
+tips:['PCI and PCIe cards aren’t interchangeable: different slot, keying and signalling.','You keep a PCI slot for one reason: a specialist card (old capture, serial, machine-control or audio interface) with no PCIe replacement.','PCI followed ISA, and sat beside AGP for graphics. Both are long gone from new boards.'],
+obj:'3.5 motherboard connector types: PCI'},
+{id:'m2',c:'M.2',name:'M.2 slot',acr:[['M.2','Small-card form factor (formerly NGFF, Next Generation Form Factor)'],['NVMe','Non-volatile Memory Express'],['SSD','Solid-state Drive']],
+what:'A small edge connector for a bare circuit-board card that screws down flat. M.2 is a physical form factor, not a speed: the slot may carry PCIe/NVMe, SATA, or both. This one holds an NVMe SSD.',
+spot:'A short connector between the slots, with a flat stick-shaped SSD running from it to a screw standoff.',
+tips:['Keys: M-key slots carry PCIe x4 (NVMe) and sometimes SATA. B-key carries SATA or PCIe x2. A/E-key is for Wi-Fi and Bluetooth cards.','Length code: 2280 means 22 mm wide, 80 mm long. Move the standoff to match 2242, 2260 or 22110 drives.','A SATA M.2 drive in an NVMe-only slot isn’t detected, which looks like a missing drive. Some boards also disable a SATA port when an M.2 slot is in use.','Insert at about 30°, press flat, fix it with the tiny screw. Fit the slot heatsink if there is one: NVMe drives slow down when hot.'],
+obj:'3.4 NVMe, SATA, PCIe, M.2 form factor · 3.5 M.2 connector · 5.2 missing drives in OS'},
+{id:'minipcie',c:'Mini PCIe',name:'Mini PCIe slot',acr:[['Mini PCIe','Mini Peripheral Component Interconnect Express'],['mSATA','Mini-serial Advanced Technology Attachment']],
+what:'A small card slot carrying one PCIe lane plus USB, used mostly for half-size Wi-Fi and Bluetooth cards in small desktops and older laptops. M.2 has largely replaced it.',
+spot:'An empty short connector with two metal latch posts in front of it, below the PCI slot near the rear edge.',
+tips:['mSATA SSDs use the same physical connector but SATA signals. They only work where the board says that slot supports mSATA.','Wi-Fi cards here take antenna leads on tiny snap connectors. Poor wireless after a repair? Check the leads are clicked on.','For laptop Wi-Fi swaps, match the slot (Mini PCIe or M.2 A/E-key) and watch for BIOS whitelists on some business laptops.'],
+obj:'3.4 mSATA form factor · 1.1 wireless cards, Wi-Fi antenna connector'},
+{id:'sata',c:'SATA ports',name:'SATA ports',acr:[['SATA','Serial Advanced Technology Attachment'],['eSATA','External SATA'],['AHCI','Advanced Host Controller Interface']],
+what:'Data connectors for 2.5″ and 3.5″ hard drives, SATA SSDs and optical drives, one device per port. SATA III runs at 6 Gb/s (about 600 MB/s). Power reaches the drive separately, from the PSU’s 15-pin SATA power plug.',
+spot:'L-shaped ports in stacked pairs on the right edge, facing outward so cables clear long graphics cards.',
+tips:['The L-shaped key means a SATA cable only goes in one way. Use latching cables in machines that get moved.','Ports are numbered (SATA3_0, _1…). Put the boot drive on the lowest number and set boot order in UEFI.','UEFI storage mode: AHCI for normal drives, RAID to build RAID 0/1/5/10 arrays on the chipset. Changing the mode after installing Windows can stop it booting.','“Bootable device not found” after work inside the case? Check the SATA data and power cables first. eSATA is the shielded, external version of the same signal.'],
+obj:'3.2 SATA, eSATA cables · 3.4 SATA, RAID · 3.5 SATA connector · 5.2 bootable device not found'},
+{id:'pata',c:'PATA (IDE)',name:'PATA (IDE) connector',acr:[['PATA','Parallel Advanced Technology Attachment'],['IDE','Integrated Drive Electronics']],
+what:'The legacy drive interface SATA replaced. A wide 40-pin header takes a flat ribbon cable with up to two drives (master and slave) sharing up to 133 MB/s.',
+spot:'A long 2×20 shrouded header on the right edge, near the bottom corner.',
+tips:['Not named in the 220-1201 objectives, but you’ll meet it on old PCs, industrial controllers and data-recovery jobs.','Two drives on one cable are set as master and slave (or cable select) with jumpers on the drives. Two masters on one cable: neither is detected.','The red stripe on the ribbon marks pin 1. Use 80-wire cables for faster UDMA modes. Drives get power from a 4-pin Molex plug.','To recover data from an old IDE drive, a USB-to-IDE/SATA adapter is easier than finding a board with this header.'],
+obj:'Legacy context (not on 220-1201) · 3.2 Molex connector'},
+{id:'cmos',c:'CMOS battery',name:'CMOS battery',acr:[['CMOS','Complementary Metal-Oxide Semiconductor'],['RTC','Real-Time Clock']],
+what:'A 3 V coin cell (usually a CR2032) that keeps the real-time clock running while the PC is unplugged, and on older boards keeps the settings memory alive too. The name comes from the low-power CMOS memory chip it originally powered.',
+spot:'A large silver coin cell in a round holder, low in the slot area.',
+tips:['Inaccurate system date/time is a named exam symptom. A clock that resets whenever the PC is unplugged means a flat battery.','Other signs: a “CMOS checksum error”, or settings going back to defaults at boot.','The swap takes two minutes: power off, unplug, press the clip, fit a new CR2032 positive side up, then re-enter the date, time and settings.','A wrong clock breaks more than the clock: HTTPS certificate errors and domain sign-in failures are common side effects.'],
+obj:'5.1 inaccurate system date/time · 3.5 BIOS/UEFI settings'},
+{id:'clr',c:'Clear CMOS jumper',name:'Clear CMOS / reset jumper',acr:[['CLR_CMOS','Clear CMOS'],['CMOS','Complementary Metal-Oxide Semiconductor']],
+what:'A two- or three-pin jumper that, when bridged, wipes the stored BIOS/UEFI settings back to factory defaults. It doesn’t erase or change the firmware itself.',
+spot:'A tiny three-pin header with a yellow jumper cap, just right of the CMOS battery.',
+tips:['Use it after a failed overclock or bad setting stops POST, or on many desktops to clear a forgotten BIOS password.','Procedure: shut down and unplug the PSU, move the cap to bridge the clear pins (or short both pins) for 5–10 seconds, put it back, then boot.','Afterwards re-check boot order, XMP/EXPO, Secure Boot, storage mode and fan settings. A RAID boot volume won’t boot if the mode falls back to AHCI.','Many newer boards add a clear-CMOS button on the rear I/O. Removing the CMOS battery for several minutes does the same job.'],
+obj:'3.5 BIOS password, boot password, BIOS/UEFI settings'},
+{id:'bios',c:'BIOS/UEFI chip',name:'BIOS/UEFI firmware chip',acr:[['BIOS','Basic Input/Output System'],['UEFI','Unified Extensible Firmware Interface'],['POST','Power-on Self-test']],
+what:'A flash chip holding the board’s firmware, the first code that runs at power-on. It tests the hardware (POST), sets up the CPU, memory and devices, then hands over to the boot loader. UEFI is the modern replacement for BIOS, adding GPT boot disks, Secure Boot and a mouse-driven setup screen.',
+spot:'A small 8-pin chip in a socket in the lower-right area, close to the clear-CMOS jumper.',
+tips:['Setup options to know: boot options and order, USB permissions, TPM, Secure Boot, boot and BIOS passwords, fan curves, temperature monitoring and virtualization support (Intel VT-x / AMD-V).','POST beep codes and debug LEDs point at the failing part (memory, video, CPU). Meanings vary by vendor, so check the manual.','Firmware updates add support for new CPUs and fix bugs. Never cut power while flashing; many boards offer USB “BIOS Flashback” recovery.','Secure Boot only allows signed boot loaders. It blocks bootkits, but can stop some Linux or older boot media until configured.'],
+obj:'3.5 BIOS/UEFI settings, Secure Boot, virtualization support · 5.1 POST beeps'},
+{id:'tpm',c:'TPM header',name:'TPM header',acr:[['TPM','Trusted Platform Module'],['HSM','Hardware Security Module']],
+what:'Connects a plug-in Trusted Platform Module: a secure crypto chip that stores encryption keys and checks boot integrity. BitLocker uses it, and Windows 11 requires TPM 2.0.',
+spot:'A pin header with one pin missing as a key, along the bottom edge, silkscreened TPM.',
+tips:['Most modern CPUs include a firmware TPM (Intel PTT, AMD fTPM). Turning it on in UEFI is usually all Windows 11 needs; no module required.','Plug-in modules are vendor-specific: header pinouts differ between brands and generations. Buy the one made for this board.','Clearing the TPM or moving a drive to another board can lock BitLocker volumes. Get the recovery key before touching firmware or TPM settings.','An HSM is the bigger cousin: a dedicated device, often a card or network appliance, that manages keys at server or enterprise scale.'],
+obj:'3.5 TPM security features, encryption (TPM, HSM)'},
+{id:'chipset',c:'Chipset',name:'Chipset (PCH)',acr:[['PCH','Platform Controller Hub']],
+what:'The hub that links the CPU to everything not wired to it directly: SATA ports, most USB ports, extra PCIe lanes, onboard audio and network. The chipset model also sets the board’s feature level, such as overclocking support and how many ports and lanes it has.',
+spot:'A low, flat heatsink in the lower-right quarter, between the slots and the SATA ports.',
+tips:['Intel families: Z (overclocking, most lanes), B (mainstream), H (budget). AMD: X, B and A in the same order.','Socket, chipset and BIOS version together decide which CPUs are supported.','Everything on the chipset shares one uplink to the CPU, so heavy SATA, USB and network traffic at once can slow each other down.','A passive heatsink is normal. A very hot chipset points to poor case airflow.'],
+obj:'3.5 motherboard compatibility'},
+{id:'io',c:'Rear I/O',name:'Rear I/O port cluster',acr:[['I/O','Input/Output'],['USB','Universal Serial Bus'],['RJ45','Registered Jack 45'],['HDMI','High-Definition Multimedia Interface'],['DP','DisplayPort']],
+what:'External ports soldered along the board’s back edge, poking out through the case’s I/O shield: USB, Ethernet from the onboard NIC, video outputs, audio jacks, and sometimes PS/2, eSATA or optical S/PDIF.',
+spot:'The tall metal block of connectors along the top-left edge, which becomes the back of the PC once installed.',
+tips:['Onboard video outputs only work if the CPU has integrated graphics. With a graphics card fitted, the monitor belongs on the card: a very common “blank screen” call.','USB colour hints: black is 2.0, blue is 3.x at 5 Gb/s, teal or red is often 10 Gb/s or always-on charging. Check the manual.','Audio jacks: green line-out (speakers), pink microphone, blue line-in.','Fit the I/O shield into the case before the board. A shield tab bent into a USB or RJ45 port is a classic dead-port cause.'],
+obj:'3.2 USB, HDMI, DisplayPort, DVI, VGA, RJ45 · 5.3 incorrect input source, physical cabling issues'},
+{id:'usb2',c:'USB 2.0 header',name:'USB 2.0 header',acr:[['USB','Universal Serial Bus']],
+what:'An internal 9-pin header (2×5 with one pin missing) that feeds two USB 2.0 ports (480 Mb/s) on the front of the case or a card reader.',
+spot:'Small black 2×5 pin headers along the bottom edge, silkscreened F_USB.',
+tips:['The missing pin is the key; the plug has a blocked hole to match.','Front audio, FireWire and USB 2.0 headers look alike. The wrong plug on the wrong header can short 5 V and kill ports or the device.','Front USB dead but rear ports fine? The case cable has come off this header.'],
+obj:'3.5 headers · 3.2 USB 2.0'},
+{id:'usb3',c:'USB 3.x header',name:'USB 3.x header',acr:[['USB','Universal Serial Bus'],['Gen 1','USB 3.2 Gen 1 (5 Gb/s)']],
+what:'A blue 19-pin header in a plastic shroud that runs two front-panel USB 3.x ports at 5 Gb/s. Newer boards add a small separate “Type-E” header for a front USB-C port at 10–20 Gb/s.',
+spot:'A blue shrouded block on the right edge, between the 24-pin connector and the SATA ports.',
+tips:['The pins are thin and bend easily. Pull the plug out by its plastic body, not the thick cable.','The shroud keys the plug: line up the tab and push straight in.','Customer wants fast front USB-C on a new case? Check the board has the matching Type-E header before buying.'],
+obj:'3.5 headers · 3.2 USB 3.0'},
+{id:'audio',c:'Front audio',name:'Front audio header',acr:[['HD Audio','High Definition Audio (replaced AC’97)'],['AC’97','Audio Codec ’97']],
+what:'A 2×5 header (one pin missing) that carries headphone and microphone signals from the onboard audio chip to the case’s front jacks.',
+spot:'A pin header in the bottom-left corner, near the rear audio jacks, silkscreened F_AUDIO.',
+tips:['Front headphones silent? Check this cable is connected, that the UEFI front-panel type is HD Audio (not AC’97), and the OS output device is right.','Rear jacks usually mute automatically when headphones go into the front (jack detection). The audio driver panel can change that.','Route the cable away from the PSU and graphics card to cut hum and buzz.'],
+obj:'3.5 headers · 5.3 audio issues'},
+{id:'fpanel',c:'Front panel',name:'Front panel header',acr:[['F_PANEL','Front panel connector'],['LED','Light-emitting Diode'],['HDD','Hard Disk Drive']],
+what:'Where the case’s power button, reset button, power LED and drive-activity LED connect. Pressing the power button briefly shorts two pins, which tells the board to signal the PSU (over PS_ON) to start.',
+spot:'A 2×5 header in the bottom-right corner, with a tiny pin map printed beside it.',
+tips:['Switches (PWR_SW, RESET) have no polarity. LEDs do: plus to plus, or the light just stays off.','No power and the button does nothing? Briefly bridge the two PWR_SW pins with a screwdriver. If the PC starts, the case button or its lead is faulty.','Some boards include an adapter block: plug the tiny leads into it outside the case, then fit it in one go.'],
+obj:'3.5 headers · 5.1 no power'},
+{id:'fan',c:'Fan headers',name:'Fan headers',acr:[['PWM','Pulse-Width Modulation'],['RPM','Revolutions Per Minute']],
+what:'Power and speed control for the CPU cooler, case fans and liquid-cooling pumps. A 4-pin header has ground, 12 V, a tachometer line (reports RPM) and a PWM line (sets speed). 3-pin fans are controlled by varying the voltage instead.',
+spot:'Small white 4-pin headers with a plastic guide wall: CPU_FAN near the top, SYS_FAN headers at the top-right and bottom edge.',
+tips:['The CPU cooler must go on CPU_FAN. If firmware reads 0 RPM there it shows “CPU fan error” and may refuse to boot or shut down to protect the chip.','Set fan curves in UEFI so fans speed up with temperature. Use the pump header (or full speed) for liquid-cooler pumps.','A 3-pin fan fits a 4-pin header and vice versa; the guide wall lines it up.','Grinding or rattling usually means a failing fan bearing. Replace it before it stops and the PC overheats.'],
+obj:'3.5 fan considerations, cooling (fans, liquid), temperature monitoring · 5.1 overheating, unusual noise'},
+{id:'com',c:'COM header',name:'Serial (COM) header',acr:[['COM','Communications port'],['DB9','D-subminiature serial connector, 9 pins'],['RS-232','Recommended Standard 232']],
+what:'An internal 9-pin header for an RS-232 serial port. A bracket cable turns it into a DB9 connector on the back of the case.',
+spot:'A small 2×5 pin header along the bottom edge, silkscreened COM.',
+tips:['Still in daily use: console cables for switches and routers, POS terminals, lab instruments, CNC and industrial controllers.','No onboard serial? A USB-to-serial adapter works; note the COM number Windows assigns in Device Manager.','Settings (baud rate, data bits, parity, stop bits) must match the device, e.g. 9600 8-N-1 for many network consoles.'],
+obj:'3.2 serial cable, DB9 connector · 3.5 headers'},
+{id:'standoff',c:'Standoffs',name:'Mounting holes and standoffs',acr:[],
+what:'Plated holes where the board screws onto brass standoffs in the case. The standoffs hold the board clear of the metal tray, and some holes also ground the board to the chassis.',
+spot:'Gold-ringed holes spread around the board: near the CPU, along the edges and between the slots.',
+tips:['Fit standoffs only where the board has holes. An extra standoff under bare board can short traces on the back: no power, random shutdowns, or a board that only works outside the case.','To rule out a short, test the board on the bench, resting on its box (not on top of the anti-static bag).','Wear an ESD strap and handle the board by its edges. Screws need to be snug, not forced.'],
+obj:'Hardware list: screws/stand-offs, ESD strap · 5.1 no power, random shutdown'}
+];
+const D=[
+{id:'agp',c:'AGP',name:'AGP slot',d:1,acr:[['AGP','Accelerated Graphics Port']],
+what:'A dedicated graphics-card slot used from 1997 until PCIe x16 replaced it in the mid-2000s. It gave the video card its own path to memory instead of sharing the PCI bus, reaching about 2.1 GB/s at 8×.',
+spot:'Not on this board. On old boards it is a single brown slot, set further from the rear edge than the white PCI slots.',
+tips:['Modern graphics cards use PCIe x16; there is no adapter path between the two.','AGP cards are keyed by voltage (3.3 V, 1.5 V or universal). The wrong card in an old board can damage either one.','An AGP-era PC needs a new platform, not a new graphics card.'],
+obj:'Legacy context (not on 220-1201)'},
+{id:'fdd',c:'Floppy header',name:'Floppy drive (FDD) header',d:1,acr:[['FDD','Floppy Disk Drive']],
+what:'A 34-pin header for 3.5″ 1.44 MB floppy drives, dropped from most boards around 2010. A twist in the ribbon cable marked which drive became A:.',
+spot:'Not on this board. It looked like a slightly shorter PATA header, often near the bottom edge.',
+tips:['Old machine tools and lab equipment may still boot from floppies; USB floppy drives and floppy emulators keep them running.','A floppy cable on backwards lights the drive LED permanently.'],
+obj:'Legacy context (not on 220-1201)'},
+{id:'sodimm',c:'SODIMM slot',name:'SODIMM slot',d:1,acr:[['SODIMM','Small Outline Dual In-line Memory Module']],
+what:'Memory modules about half the length of a desktop DIMM, used in laptops, all-in-ones, mini PCs and some small boards.',
+spot:'Not on this board. Full-size ATX desktops use DIMMs; SODIMM slots often sit at an angle with side clips that pop the module up.',
+tips:['DDR4 SODIMMs have 260 pins and DDR5 SODIMMs 262. Neither fits a desktop DIMM slot.','Many thin laptops now solder RAM to the board, so check before promising an upgrade.'],
+obj:'3.3 SODIMM vs DIMM'}
+];
+const SC=[
+{q:'A customer’s PC shows January 1st every time it has been unplugged overnight. Browsers also complain about certificate errors.',a:['cmos'],w:'The CMOS battery keeps the real-time clock running without mains power. A flat CR2032 resets the clock, and a wrong date breaks certificate checks.'},
+{q:'After an overclocking attempt, the PC powers on but never reaches the boot logo: no POST.',a:['clr','cmos'],w:'Clearing CMOS returns firmware settings to defaults so the board can POST. Pulling the CMOS battery for a few minutes also works.'},
+{q:'Brand-new build: fans spin and the lights come on, but no POST and no display. The 24-pin is connected.',a:['eps'],w:'Without the 8-pin CPU power connector the VRM has no 12 V input, so the CPU can’t start even though everything else has power.'},
+{q:'Pressing the case power button does nothing, yet the motherboard’s standby LED is lit.',a:['fpanel'],w:'Standby power is present, so the PSU is alive. Bridge the PWR_SW pins on the front panel header to test the case button and its lead.'},
+{q:'Every boot shows “CPU Fan Error! Press F1 to continue.”',a:['fan'],w:'Firmware reads 0 RPM on CPU_FAN, usually because the cooler is plugged into a SYS_FAN header or the fan has died.'},
+{q:'A newly fitted M.2 SSD doesn’t appear in UEFI or Disk Management. Its label says SATA.',a:['m2'],w:'M.2 is a form factor. A SATA M.2 drive in a slot that only carries PCIe/NVMe isn’t detected. Check the manual for what each slot supports.'},
+{q:'A user with a new graphics card has a black screen. The monitor is plugged into the HDMI port beside the USB ports on the back.',a:['io'],w:'That HDMI port is on the motherboard’s rear I/O and only works with the CPU’s integrated graphics. The monitor belongs on the graphics card.'},
+{q:'An eight-year-old office PC shuts down at random. Several small cylinders near the CPU have domed, rusty tops.',a:['caps'],w:'Swollen capacitors can no longer smooth the supply. The board needs replacing.'},
+{q:'The rear speakers work, but headphones in the case’s front jack are silent.',a:['audio'],w:'The front jacks run from the HD Audio header. Check it is connected and the UEFI front-panel type is HD Audio.'},
+{q:'The Windows 11 upgrade check says this PC doesn’t meet the TPM 2.0 requirement.',a:['tpm','bios'],w:'Turn on firmware TPM (Intel PTT or AMD fTPM) in UEFI setup, or fit a matching module on the TPM header.'},
+{q:'After a technician dusted the PC, it stops at “Bootable device not found.” The SSD is a 2.5-inch drive.',a:['sata'],w:'A 2.5″ SSD connects through a SATA port plus a SATA power cable. A cable knocked loose is the first check, then the boot order.'},
+{q:'After a RAM upgrade the PC beeps repeatedly and shows nothing on screen.',a:['dimm'],w:'Repeating POST beeps commonly point to memory. Reseat the modules, confirm the DDR generation and slot order, and test one stick at a time.'},
+{q:'A 16-core CPU renders quickly for 30 seconds, then slows sharply. CPU temperature is moderate, but the heatsinks around the socket are too hot to touch.',a:['vrm'],w:'An overheating VRM throttles power to the CPU. Improve airflow across it or use a board with a stronger VRM.'},
+{q:'The client wants Wi-Fi added to a desktop. The only free slot is a tiny one above the graphics card.',a:['pcie1'],w:'A PCIe x1 Wi-Fi card fits the short single-lane slot and has bandwidth to spare.'},
+{q:'You are fitting a new graphics card. Which slot does it go in?',a:['pcie16'],w:'The top, reinforced PCIe x16 slot connects to the CPU with all 16 lanes.'},
+{q:'You must configure a network switch through its DB9 console port and have no USB-to-serial adapter.',a:['com'],w:'The COM header provides an RS-232 serial port through a DB9 bracket cable.'},
+{q:'A freshly assembled PC is completely dead inside the case, but powers on fine sitting on its box on the bench.',a:['standoff'],w:'Works outside, dead inside: suspect a short to the case, most often a standoff that isn’t under a mounting hole.'},
+{q:'The new case has two front USB 3 ports on a thick blue cable. Where does it connect?',a:['usb3'],w:'The 19-pin USB 3.x header drives 5 Gb/s front ports.'},
+{q:'A newer CPU is on the board’s support list “from BIOS version F20”, but the board won’t POST with it.',a:['bios'],w:'Older firmware doesn’t know the new CPU. Flash the BIOS (with the old CPU, or using BIOS Flashback) to add support.'},
+{q:'The PC is totally dead — no fans, no lights — and the PSU switch is on.',a:['atx24'],w:'Check the 24-pin main connector is fully latched. Without it the board gets no standby power and can’t send PS_ON.'}
+];
+const ALL=[...T,...D],BY={};ALL.forEach(t=>BY[t.id]=t);
+
+/* ---------------- State ---------------- */
+const $=s=>document.querySelector(s);
+const info=$('#info'),panel=$('#panel'),stats=$('#stats'),stage=$('#stage'),cv=$('#c'),ghost=$('#ghost'),toastEl=$('#toast'),hov=$('#hovername');
+let mode='learn',cur=null,sel=null,armed=null,hoverId=null,query='';
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const lab={placed:new Set(),miss:0,hints:new Set(),order:shuffle(ALL.map(t=>t.id))};
+const fix={order:shuffle(SC.map((_,i)=>i)),i:0,first:0,answered:0,tried:false,solved:false,fb:''};
+let api=null; // 3D hooks
+
+/* ---------------- Toast ---------------- */
+let tt=0;
+function toast(html,kind='',ms=5200){toastEl.innerHTML=html;toastEl.className='on '+kind;clearTimeout(tt);tt=setTimeout(()=>toastEl.className='',ms)}
+toastEl.onclick=()=>toastEl.className='';
+
+/* ---------------- Info card ---------------- */
+function intro(){
+  if(mode==='learn')return `<p class="kick">Explore mode</p><h2>Get to know the board</h2><p>Click any component on the board, or pick a term below, to see what it does, what the acronym stands for and what to watch for on the bench.</p><p class="muted">This is a teaching board: it carries modern and legacy connectors side by side so you meet everything a technician runs into. Turn off <b>Silkscreen</b> to hide the printed labels, as on many real boards.</p>`;
+  if(mode==='lab')return `<p class="kick">Label lab</p><h2>Label every component</h2><p>Drag each label from the tray onto the matching part of the board. On a phone or keyboard, tap a label to pick it up, then tap the board.</p><p class="muted">Tap a label to read its explainer first if you need to. A few labels are parts this board doesn’t have: drop those in the <b>Not on this board</b> box. Hints are free, but counted.</p>`;
+  return `<p class="kick">Troubleshoot mode</p><h2>Where would you look first?</h2><p>Read the symptom, then click the component you would check first. Each answer explains the reasoning, and opens the full explainer for that part.</p>`;
+}
+function renderInfo(){
+  if(!cur){info.innerHTML=intro();return}
+  const t=BY[cur],placed=lab.placed.has(cur),locked=mode==='lab'&&!placed&&!lab.hints.has(cur);
+  const acr=t.acr.length?`<dl class="acr">${t.acr.map(([a,f])=>`<div><dt>${a}</dt><dd>${f}</dd></div>`).join('')}</dl>`:'';
+  let spot=locked?`<h3>How to spot it</h3><p class="locked">Hidden while you’re labelling. Reveal it as a hint if you’re stuck.</p>`:`<h3>How to spot it</h3><p>${t.spot}</p>`;
+  let btns='';
+  if(mode==='lab'&&!placed){btns=`<div class="row">${locked?'<button class="btn" data-act="hint">Reveal hint</button>':''}<button class="btn" data-act="show">Show me on the board</button>${armed===cur?'':'<button class="btn pri" data-act="arm">Pick up this label</button>'}</div>`}
+  else if(!t.d){btns=`<div class="row"><button class="btn" data-act="locate">Show on board</button></div>`}
+  info.innerHTML=`<p class="kick">${mode==='lab'?(placed?'Placed correctly':'Label'):t.d?'Not on this board':'Component'}</p><h2>${t.name}</h2>${acr}<p>${t.what}</p>${spot}<h3>On the bench</h3><ul>${t.tips.map(x=>`<li>${x}</li>`).join('')}</ul><p class="obj">Exam objectives: ${t.obj}</p>${btns}`;
+  info.scrollTop=0;
+}
+info.addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]');if(!b||!cur)return;const a=b.dataset.act,t=BY[cur];
+  if(a==='hint'){lab.hints.add(cur);renderAll()}
+  if(a==='arm'){armed=cur;renderAll();toast(`<b>Holding “${t.c}”</b>Now tap the part of the board it belongs to.`,'',3500)}
+  if(a==='show'||a==='locate'){
+    if(mode==='lab'){lab.hints.add(cur);renderAll()}
+    if(t.d){toast(`<b>${t.c} isn’t on this board</b>${t.spot}`);return}
+    api&&api.flash(cur,'sel',2600,true);
+  }
+});
+
+/* ---------------- Panel ---------------- */
+function chip(t,cls=''){return `<button class="chip ${cls}" data-id="${t.id}">${t.c}</button>`}
+function renderPanel(){
+  panel.className=mode==='lab'?'lab':'';
+  if(mode==='learn'){
+    const keep=document.activeElement&&document.activeElement.id==='q';
+    if(!$('#q')||!panel.querySelector('#learnList')){panel.innerHTML=`<p class="ptitle">All terms</p><input id="q" class="search" type="search" placeholder="Search terms or acronyms (e.g. TPM, NVMe)" autocomplete="off"><div id="learnList"></div>`;$('#q').addEventListener('input',e=>{query=e.target.value.trim().toLowerCase();renderPanel()})}
+    const m=t=>!query||(t.name+' '+t.c+' '+t.acr.flat().join(' ')+' '+t.what).toLowerCase().includes(query);
+    const a=T.filter(m),b=D.filter(m);
+    $('#learnList').innerHTML=(a.length?`<p class="grp">On this board</p><div class="tray">${a.map(t=>chip(t,t.id===cur?'cur':'')).join('')}</div>`:'')+(b.length?`<p class="grp">Legacy and laptop parts (not on this board)</p><div class="tray">${b.map(t=>chip(t,t.id===cur?'cur':'')).join('')}</div>`:'')+(!a.length&&!b.length?'<p class="muted">No terms match.</p>':'');
+    if(keep)$('#q').focus();
+    return;
+  }
+  if(mode==='lab'){
+    const n=ALL.length,p=lab.placed.size;
+    let top='';
+    if(p===n){const acc=Math.round(100*n/(n+lab.miss));top=`<div class="done-card"><div class="big">${acc}%</div><p><b>Board fully labelled.</b> ${lab.miss} wrong drop${lab.miss===1?'':'s'}, ${lab.hints.size} hint${lab.hints.size===1?'':'s'} used.</p><p class="muted">${lab.miss+lab.hints.size===0?'Clean run. Try again with the silkscreen off — that’s closer to a real board under a desk lamp.':'Run it again until it’s clean, then try it with the silkscreen off.'}</p><div class="row"><button class="btn pri" data-act="again">Run again, shuffled</button><button class="btn" data-act="hard">Run again, no silkscreen</button></div></div>`}
+    const dbin=D.filter(t=>lab.placed.has(t.id));
+    panel.innerHTML=`${top}<p class="ptitle">${p} of ${n} labels placed</p><div class="bar"><i style="width:${100*p/n}%"></i></div><div class="tray" id="tray">${lab.order.map(id=>{const t=BY[id];return chip(t,[lab.placed.has(id)?'done':'',armed===id?'armed':'',lab.hints.has(id)?'hinted':'',cur===id?'cur':''].join(' '))}).join('')}</div><div class="bin" id="bin" role="button" tabindex="0"><b>Not on this board</b><p class="muted">Drop legacy or laptop parts this board doesn’t have here.</p>${dbin.length?`<div class="tray" style="margin:0">${dbin.map(t=>chip(t,'done')).join('')}</div>`:''}</div>${p<n?'<div class="row"><button class="btn" data-act="again">Shuffle and restart</button></div>':''}`;
+    return;
+  }
+  const s=SC[fix.order[fix.i]];
+  panel.innerHTML=`<p class="ptitle">Call ${fix.i+1} of ${SC.length}</p><div class="bar"><i style="width:${100*fix.i/SC.length}%"></i></div><div class="scen"><p class="kick">Symptom</p><p class="q">${s.q}</p><p class="muted">Click the component you’d check first.</p>${fix.fb}</div><div class="row">${fix.solved?`<button class="btn pri" data-act="next">${fix.i+1<SC.length?'Next call':'Start over'}</button>`:'<button class="btn" data-act="reveal">Show the answer</button><button class="btn" data-act="next">Skip</button>'}</div><p class="muted" style="margin-top:14px">${fix.first} of ${fix.answered} right first time.</p>`;
+}
+panel.addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]');
+  if(b){const a=b.dataset.act;
+    if(a==='again'||a==='hard'){lab.placed.clear();lab.miss=0;lab.hints.clear();lab.order=shuffle(ALL.map(t=>t.id));armed=null;cur=null;if(a==='hard'){$('#silk').checked=false;api&&api.silk(false)}renderAll()}
+    if(a==='next'){fix.i=(fix.i+1)%SC.length;if(fix.i===0){fix.order=shuffle(fix.order);fix.first=0;fix.answered=0}fix.tried=false;fix.solved=false;fix.fb='';cur=null;sel=null;renderAll()}
+    if(a==='reveal'){const s=SC[fix.order[fix.i]];if(!fix.tried){fix.answered++}fix.tried=true;solve(s,s.a[0],false)}
+    return}
+  if(supClick){supClick=false;return}
+  const c=e.target.closest('.chip');if(c){tapChip(c.dataset.id);return}
+  if(e.target.closest('#bin')&&armed)binDrop(armed);
+});
+panel.addEventListener('keydown',e=>{if(e.target.id==='bin'&&(e.key==='Enter'||e.key===' ')&&armed){e.preventDefault();binDrop(armed)}});
+
+function tapChip(id){
+  if(mode==='learn'){select(id);return}
+  if(mode==='lab'){if(!lab.placed.has(id))armed=armed===id?null:id;cur=id;renderAll()}
+}
+function select(id){cur=id;sel=BY[id].d?null:id;renderAll();if(sel&&api)api.focus(id)}
+
+/* ---------------- Lab logic ---------------- */
+function attempt(term,part){
+  if(lab.placed.has(term))return;
+  const t=BY[term],p=BY[part];
+  if(term===part){lab.placed.add(term);armed=null;cur=term;api&&api.flash(part,'ok',1400);toast(`<b>✓ ${t.c}</b>${t.what.split('. ')[0]}.`,'ok',4200);renderAll();return}
+  lab.miss++;api&&api.flash(part,'bad',1300);
+  toast(t.d?`<b>That’s the ${p.c}</b>“${t.c}” isn’t on this board at all. Try the <i>Not on this board</i> box.`:`<b>Not quite: that’s the ${p.c}</b>${lab.hints.has(term)?'Look for: '+t.spot:'Tap the “'+t.c+'” label to read about it, or reveal a hint.'}`,'bad',6000);
+  renderAll();
+}
+function binDrop(term){
+  const t=BY[term];
+  if(t.d){lab.placed.add(term);armed=null;cur=term;toast(`<b>✓ Correct: no ${t.c} here</b>${t.what.split('. ')[0]}.`,'ok',4800)}
+  else{lab.miss++;toast(`<b>${t.c} is on this board</b>Keep looking${lab.hints.has(term)?': '+t.spot:'. Tap the label to read about it or reveal a hint.'}`,'bad',5500)}
+  renderAll();
+}
+
+/* ---------------- Troubleshoot ---------------- */
+function answer(part){
+  const s=SC[fix.order[fix.i]];if(fix.solved){cur=part;renderInfo();return}
+  if(s.a.includes(part)){if(!fix.tried){fix.first++;fix.answered++}fix.tried=true;solve(s,part,true)}
+  else{if(!fix.tried){fix.answered++}fix.tried=true;api&&api.flash(part,'bad',1200);fix.fb=`<div class="fb bad">That’s the <b>${BY[part].c}</b>. Think about which part the symptom points to, and try again.</div>`;renderAll()}
+}
+function solve(s,part,ok){
+  fix.solved=true;cur=part;sel=part;
+  fix.fb=`<div class="fb ${ok?'ok':''}" style="${ok?'':'border:1px solid var(--line);background:var(--panel)'}"><b>${ok?'Right':'Answer'}: ${s.a.map(i=>BY[i].c).join(' or ')}.</b> ${s.w}</div>`;
+  renderAll();api&&api.focus(part);
+}
+
+/* ---------------- Stats + modes ---------------- */
+function renderStats(){
+  stats.innerHTML=mode==='lab'?`<b>${lab.placed.size}</b>/${ALL.length} placed · <b>${lab.miss}</b> misses · <b>${lab.hints.size}</b> hints`:mode==='fix'?`<b>${fix.first}</b>/${fix.answered} right first time`:`<b>${T.length}</b> components · <b>${ALL.reduce((n,t)=>n+t.acr.length,0)}</b> acronyms`;
+}
+function renderAll(){renderInfo();renderPanel();renderStats();api&&api.refresh()}
+document.querySelectorAll('.modes button').forEach(b=>b.onclick=()=>{
+  mode=b.dataset.mode;document.querySelectorAll('.modes button').forEach(x=>x.setAttribute('aria-selected',x===b));
+  cur=null;sel=null;armed=null;$('#allTagsWrap').style.display=mode==='learn'?'':'none';renderAll();api&&api.view('home');
+});
+
+/* ---------------- Drag from tray ---------------- */
+let drag=null,supClick=false;
+panel.addEventListener('pointerdown',e=>{
+  const c=e.target.closest('.chip');if(!c||mode!=='lab'||lab.placed.has(c.dataset.id))return;
+  drag={id:c.dataset.id,x:e.clientX,y:e.clientY,on:false};try{c.setPointerCapture(e.pointerId)}catch(_){}
+});
+function overBin(x,y){const b=$('#bin');if(!b)return false;const r=b.getBoundingClientRect();return x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom}
+document.addEventListener('pointermove',e=>{
+  if(!drag)return;
+  if(!drag.on&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>6){drag.on=true;ghost.textContent=BY[drag.id].c;ghost.style.display='block';api&&api.controls(false)}
+  if(!drag.on)return;e.preventDefault();
+  ghost.style.left=e.clientX+'px';ghost.style.top=e.clientY+'px';
+  const ob=overBin(e.clientX,e.clientY);const b=$('#bin');b&&b.classList.toggle('over',ob);
+  api&&api.hover(ob?null:api.pick(e.clientX,e.clientY));
+});
+function endDrag(e,cancel){
+  if(!drag)return;const d=drag;drag=null;
+  if(d.on){supClick=true;setTimeout(()=>supClick=false,50);ghost.style.display='none';api&&api.controls(true);const b=$('#bin');b&&b.classList.remove('over');
+    if(!cancel){if(overBin(e.clientX,e.clientY))binDrop(d.id);else{const p=api&&api.pick(e.clientX,e.clientY);if(p)attempt(d.id,p)}}
+    api&&api.hover(null);}
+}
+document.addEventListener('pointerup',e=>endDrag(e,false));
+document.addEventListener('pointercancel',e=>endDrag(e,true));
+
+renderAll();
+$('#allTagsWrap').style.display='';
+
+/* ---------------- 3D ---------------- */
+if(!window.THREE||!THREE.OrbitControls){$('#loading').textContent='The 3D engine couldn’t load. The explainers and troubleshooting text still work.';}
+else{
+const scene=new THREE.Scene();
+const cam=new THREE.PerspectiveCamera(30,1,0.25,300);
+const ren=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true,powerPreference:'high-performance'});
+ren.setPixelRatio(Math.min(devicePixelRatio,2));
+ren.outputEncoding=THREE.sRGBEncoding;ren.toneMapping=THREE.ACESFilmicToneMapping;ren.toneMappingExposure=.82;
+ren.shadowMap.enabled=true;ren.shadowMap.type=THREE.PCFSoftShadowMap;
+const ANISO=ren.capabilities.getMaxAnisotropy();
+const ctl=new THREE.OrbitControls(cam,cv);ctl.enableDamping=true;ctl.dampingFactor=.09;ctl.maxPolarAngle=1.42;ctl.minDistance=2.5;ctl.maxDistance=90;ctl.screenSpacePanning=false;ctl.panSpeed=1.2;
+ctl.mouseButtons={LEFT:THREE.MOUSE.ROTATE,MIDDLE:THREE.MOUSE.PAN,RIGHT:THREE.MOUSE.PAN};
+cv.addEventListener('mousedown',e=>{if(e.button===1)e.preventDefault()});cv.addEventListener('auxclick',e=>{if(e.button===1)e.preventDefault()});
+if(THREE.RoomEnvironment){const pm=new THREE.PMREMGenerator(ren);scene.environment=pm.fromScene(new THREE.RoomEnvironment(),.04).texture;pm.dispose()}
+scene.add(new THREE.HemisphereLight(0xf2f6ff,0x10141a,scene.environment?.08:.8));
+const sun=new THREE.DirectionalLight(0xfff6ea,scene.environment?1.15:1.6);sun.position.set(20,24,24);sun.castShadow=true;
+Object.assign(sun.shadow.camera,{left:-22,right:22,top:22,bottom:-22,near:1,far:90});sun.shadow.mapSize.set(4096,4096);sun.shadow.bias=-.00025;sun.shadow.normalBias=.015;sun.shadow.radius=3;scene.add(sun);
+const rim=new THREE.DirectionalLight(0xbfd4ff,.55);rim.position.set(-24,14,-20);scene.add(rim);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(240,240),new THREE.ShadowMaterial({opacity:.6}));ground.rotation.x=-Math.PI/2;ground.position.y=-.82;ground.receiveShadow=true;scene.add(ground);
+const G=new THREE.Group();scene.add(G);
+
+/* Materials and helpers */
+const std=(c,r=.5,m=0,extra={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:r,metalness:m},extra));
+const M={black:std(0x161719,.42),grey:std(0x8e949b,.42),white:std(0xe9e5da,.46),groove:std(0x040405,.95),steel:std(0xaab0b8,.32,1),steelD:std(0x7f868f,.4,1),nickel:std(0xb4b9bf,.25,1),gold:std(0xe8bb5c,.24,1),tin:std(0x9aa0a7,.42,1),
+ alu:std(0xc5cbd2,.3,.95),aluD:std(0x2a2e34,.48,.8),ferrite:std(0x2d3035,.72,.15),chip:std(0x121315,.52,.05),smdR:std(0x141414,.5),smdC:std(0x9b8461,.55),usb3:std(0x1f5bd6,.4),jumper:std(0xf2b705,.42),fan:std(0xf1eee6,.45),
+ coin:std(0xdfe3e8,.2,1),brass:std(0xcda757,.3,1),pBlack:std(0x0a0a0b,.6),purple:std(0x7046b8,.45),green:std(0x3e9d4a,.45),lime:std(0x9bd13b,.45),pink:std(0xf08bb6,.45),lblue:std(0x6fb7ef,.45),orange:std(0xf09a3c,.45),greyJ:std(0x9aa1aa,.45),teal:std(0x19b3b1,.4),
+ fr4:std(0x3d4a2a,.8),pcbBot:std(0x123c22,.6),ledG:std(0x3cff7a,.3,0,{emissive:0x1aa64a,emissiveIntensity:.6}),ledA:std(0xffb020,.3,0,{emissive:0xb06a00,emissiveIntensity:.6}),pad:std(0x8f9aa3,.45,.2),rubber:std(0x1a1a1a,.8),
+ capBase:std(0x202022,.7),ssdPcb:std(0x0f1d14,.55)};
+function mesh(geo,mat,x,y,z,p){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;(p||G).add(m);return m}
+function bx(w,h,d,mat,x,y,z,p){return mesh(new THREE.BoxGeometry(w,h,d),mat,x,y+h/2,z,p)}
+function rbx(w,h,d,r,mat,x,y,z,p){const geo=THREE.RoundedBoxGeometry?new THREE.RoundedBoxGeometry(w,h,d,2,Math.min(r,w/2-.001,h/2-.001,d/2-.001)):new THREE.BoxGeometry(w,h,d);return mesh(geo,mat,x,y+h/2,z,p)}
+function cyl(r,h,mat,x,y,z,p,seg=28){return mesh(new THREE.CylinderGeometry(r,r,h,seg),mat,x,y+h/2,z,p)}
+function ctex(w,h,draw,srgb=true){const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');draw(g,w,h);const t=new THREE.CanvasTexture(c);if(srgb)t.encoding=THREE.sRGBEncoding;t.anisotropy=ANISO;return t}
+const texMat=(tex,r=.5,m=0)=>std(0xffffff,r,m,{map:tex});
+function topMats(side,top){return [side,side,top,side,side,side]}
+const hex=c=>'#'+c.toString(16).padStart(6,'0');
+let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const parts={};
+function part(id){const g=new THREE.Group();G.add(g);(parts[id]=parts[id]||[]).push(g);return g}
+
+/* Pin headers */
+const PITCH=.254,pinGeo=new THREE.BoxGeometry(.064,.62,.064);
+function pinField(g,list,y,mat=M.gold){const im=new THREE.InstancedMesh(pinGeo,mat,list.length),m=new THREE.Matrix4();list.forEach(([x,z],i)=>{m.makeTranslation(x,y+.31,z);im.setMatrixAt(i,m)});im.castShadow=true;im.receiveShadow=true;g.add(im);return im}
+function grid(cols,rows,x,z,miss=[]){const a=[];for(let c=0;c<cols;c++)for(let r=0;r<rows;r++){if(miss.includes(c+','+r))continue;a.push([x+(c-(cols-1)/2)*PITCH,z+(r-(rows-1)/2)*PITCH])}return a}
+function pins(g,cols,rows,x,z,miss=[],base=M.black,bh=.25){
+  bx(cols*PITCH+.02,bh,rows*PITCH+.02,base,x,0,z,g);
+  pinField(g,grid(cols,rows,x,z,miss),bh-.18);
+}
+function shroud(g,cols,rows,x,z,mat,miss=[]){
+  const W=cols*PITCH+.36,D=rows*PITCH+.36,H=.88,t=.07,alongZ=rows>cols;
+  bx(W,.14,D,mat,x,0,z,g);
+  if(alongZ){bx(W,H,t,mat,x,0,z-D/2+t/2,g);bx(W,H,t,mat,x,0,z+D/2-t/2,g);bx(t,H,D-2*t,mat,x+W/2-t/2,0,z,g);const s=(D-2*t-.5)/2;bx(t,H,s,mat,x-W/2+t/2,0,z-D/2+t+s/2,g);bx(t,H,s,mat,x-W/2+t/2,0,z+D/2-t-s/2,g)}
+  else{bx(t,H,D,mat,x-W/2+t/2,0,z,g);bx(t,H,D,mat,x+W/2-t/2,0,z,g);bx(W-2*t,H,t,mat,x,0,z-D/2+t/2,g);const s=(W-2*t-.5)/2;bx(s,H,t,mat,x-W/2+t+s/2,0,z+D/2-t/2,g);bx(s,H,t,mat,x+W/2-t-s/2,0,z+D/2-t/2,g)}
+  pinField(g,grid(cols,rows,x,z,miss),.1);
+}
+function fanHdr(id,x,z){const g=part(id);bx(1.1,.3,.5,M.fan,x,0,z+.04,g);pinField(g,grid(4,1,x,z+.06),.1,M.tin);bx(1.1,.66,.07,M.fan,x,0,z-.25,g);[-.45,.45].forEach(d=>bx(.07,.66,.2,M.fan,x+d,0,z-.14,g));return g}
+
+/* Expansion slots (run along x) */
+const slotTexCache={};
+function slotTop(L,col){const k=L.toFixed(2)+col;if(slotTexCache[k])return slotTexCache[k];const S=220,w=Math.round(L*S),h=Math.round(.76*S);
+  const t=texMat(ctex(w,h,(g)=>{g.fillStyle=hex(col);g.fillRect(0,0,w,h);const o=h*.33;g.fillStyle='#050505';g.fillRect(6,o,w-12,h-2*o);g.fillStyle='#c79f45';for(let x=14;x<w-12;x+=22){g.fillRect(x,o+2,5,9);g.fillRect(x+11,h-o-11,5,9)}g.fillStyle='rgba(255,255,255,.07)';g.fillRect(0,0,w,3)}),.42);slotTexCache[k]=t;return t}
+function slot(g,len,x0,z,col,key,o={}){
+  const h=1.1,w=.76,mat=std(col,.42);
+  [[0,key],[key+.2,len]].forEach(([a,b])=>{const L=b-a;bx(L,h,w,topMats(mat,slotTop(L,col)),x0+(a+b)/2,0,z,g)});
+  bx(.2,.55,w-.1,mat,x0+key+.1,0,z,g);
+  if(o.metal){bx(len+.14,.98,w+.08,M.steel,x0+len/2,0,z,g);[x0-.12,x0+len+.12].forEach(x=>bx(.16,.06,w+.5,M.steel,x,0,z,g))}
+  if(o.latch){const l=bx(.5,h+.1,w+.02,mat,x0+len+.27,0,z,g);bx(.32,.14,w+.24,mat,x0+len+.42,h-.04,z,g)}
+}
+
+/* Board */
+const S=88,BW=24.4,BD=30.5;
+const pcbMat=new THREE.MeshPhysicalMaterial({color:0xffffff,roughness:.48,metalness:0,clearcoat:.3,clearcoatRoughness:.32,reflectivity:.25,envMapIntensity:.3});
+bx(BW,.16,BD,[M.fr4,M.fr4,pcbMat,M.pcbBot,M.fr4,M.fr4],0,-.16,0);
+const HOLES=[[1.0,-14.4],[11.4,-14.4],[-11.4,-2.0],[2.9,-1.3],[9.6,-1.3],[-11.4,5.1],[-11.4,13.5],[2.9,13.6],[9.6,12.8]];
+const ringSh=new THREE.Shape();ringSh.absarc(0,0,.44,0,Math.PI*2,false);const ringHole=new THREE.Path();ringHole.absarc(0,0,.2,0,Math.PI*2,true);ringSh.holes.push(ringHole);
+const ringG=new THREE.ExtrudeGeometry(ringSh,{depth:.035,bevelEnabled:false,curveSegments:32});ringG.rotateX(-Math.PI/2);
+const holeG=new THREE.CylinderGeometry(.2,.2,.3,24);
+HOLES.forEach(([x,z])=>{const g=part('standoff');mesh(ringG,M.tin,x,0,z,g);mesh(holeG,M.groove,x,-.13,z,g);
+  const sd=mesh(new THREE.CylinderGeometry(.3,.3,.64,6),M.brass,x,-.5,z,G);});
+
+/* CPU socket (LGA with ILM) */
+{const g=part('cpu'),cx=-2.5,cz=-7.5;
+ const pinTex=texMat(ctex(760,880,(x,w,h)=>{x.fillStyle='#17181a';x.fillRect(0,0,w,h);x.fillStyle='#2b2418';x.fillRect(40,40,w-80,h-80);
+   for(let i=0;i<68;i++)for(let j=0;j<80;j++){const px=52+i*9.8,py=52+j*9.8;if(px>w-50||py>h-50)continue;if(i>22&&i<45&&j>26&&j<53)continue;const b=150+Math.random()*60;x.fillStyle=`rgb(${b+50|0},${b+18|0},${b*.45|0})`;x.fillRect(px,py,4,4)}
+   x.fillStyle='#1d1e21';x.fillRect(w*.33,h*.33,w*.34,h*.34);x.fillStyle='#f2f2ea';x.beginPath();x.moveTo(60,60);x.lineTo(100,60);x.lineTo(60,100);x.fill();
+   x.fillStyle='#0e0f10';[[w*.18,24],[w*.78,24],[w*.18,h-30],[w*.78,h-30]].forEach(([a,b])=>x.fillRect(a,b,26,8))}),.5,.3);
+ bx(5.1,.06,5.6,M.steelD,cx,0,cz,g);
+ bx(4.0,.32,4.6,topMats(M.black,pinTex),cx,.06,cz,g);
+ // load plate: frame with window
+ const sh=new THREE.Shape();sh.moveTo(-2.3,-2.5);sh.lineTo(2.3,-2.5);sh.lineTo(2.3,2.5);sh.lineTo(-2.3,2.5);sh.closePath();
+ const hl=new THREE.Path();hl.moveTo(-1.75,-1.95);hl.lineTo(-1.75,1.95);hl.lineTo(1.75,1.95);hl.lineTo(1.75,-1.95);hl.closePath();sh.holes.push(hl);
+ const pg=new THREE.ExtrudeGeometry(sh,{depth:.05,bevelEnabled:true,bevelThickness:.015,bevelSize:.02,bevelSegments:2});pg.rotateX(-Math.PI/2);
+ mesh(pg,M.steel,cx,.4,cz,g);
+ [[-2.28,0,.08,5.0],[2.28,0,.08,5.0]].forEach(([dx,dz,w,d])=>bx(w,.2,d,M.steel,cx+dx,.3,cz+dz,g));
+ bx(1.0,.05,.6,M.steel,cx,.42,cz+2.75,g);cyl(.14,.1,M.steelD,cx,.38,cz+2.95,g,16);
+ const hinge=cyl(.09,4.4,M.steelD,cx,.3,cz-2.55,g,14);hinge.rotation.z=Math.PI/2;hinge.position.y=.36;
+ const lv=cyl(.065,5.1,M.steel,cx+2.62,.3,cz,g,12);lv.rotation.x=Math.PI/2;lv.position.y=.34;
+ const lh=cyl(.065,.75,M.steel,cx+2.95,.3,cz+2.55,g,12);lh.rotation.z=Math.PI/2;lh.position.y=.34;
+ bx(.32,.38,.42,M.steelD,cx+2.62,0,cz+2.2,g);
+ [[-2.4,-2.65],[2.4,-2.65],[-2.4,2.65],[2.4,2.65]].forEach(([dx,dz])=>cyl(.17,.14,M.steelD,cx+dx,.06,cz+dz,g,18));
+}
+
+/* VRM: heatsinks, chokes, MOSFETs, capacitors */
+function finned(g,cx,cz,sx,sz,h,along){
+  bx(sx-.1,.05,sz-.1,std(0x8a8f96,.8),cx,0,cz,g);
+  rbx(sx,.5,sz,.06,M.aluD,cx,.05,cz,g);
+  if(along==='x'){const n=Math.floor((sx-.3)/.38);for(let i=0;i<n;i++)rbx(.17,h-.55,sz,.04,M.aluD,cx-sx/2+.3+i*.38,.55,cz,g)}
+  else{const n=Math.floor((sz-.3)/.38);for(let i=0;i<n;i++)rbx(sx,h-.55,.17,.04,M.aluD,cx,.55,cz-sz/2+.3+i*.38,g)}
+}
+finned(part('vrm'),-3.0,-12.9,9.0,1.4,1.85,'x');
+finned(part('vrm'),-8.7,-7.3,1.4,7.2,1.85,'z');
+const chokeTop=texMat(ctex(128,128,(x,w,h)=>{x.fillStyle='#2f3237';x.fillRect(0,0,w,h);for(let i=0;i<400;i++){x.fillStyle=`rgba(255,255,255,${Math.random()*.05})`;x.fillRect(Math.random()*w,Math.random()*h,2,2)}x.fillStyle='rgba(225,228,232,.75)';x.font='700 36px Arial';x.textAlign='center';x.textBaseline='middle';x.fillText('R22',w/2,h/2)}),.7,.15);
+function choke(g,x,z){rbx(.64,.56,.64,.06,[M.ferrite,M.ferrite,chokeTop,M.ferrite,M.ferrite,M.ferrite],x,0,z,g)}
+{const g=part('vrm');for(let i=0;i<9;i++)choke(g,-6.4+i*.95,-11.7);for(let i=0;i<8;i++)choke(g,-7.4,-10.4+i*.82);
+ for(let i=0;i<7;i++)bx(.5,.09,.42,M.chip,-5.0+i*.95,0,-10.75,g)}
+const capTex={};
+function capTopMat(col){if(capTex[col])return capTex[col];return capTex[col]=texMat(ctex(128,128,(x,w,h)=>{x.fillStyle='#c9ced4';x.fillRect(0,0,w,h);x.fillStyle=col;x.beginPath();x.arc(64,64,50,0,7);x.fill();x.fillStyle='rgba(255,255,255,.8)';x.font='700 22px Arial';x.textAlign='center';x.fillText('270',64,58);x.font='600 15px Arial';x.fillText('16V',64,80);x.fillStyle='rgba(0,0,0,.35)';x.fillRect(28,92,72,8)}),.35,.4)}
+function cap(g,x,z,r=.28,h=.8,col='#5a2f8f'){cyl(r*.98,.07,M.capBase,x,0,z,g,24);mesh(new THREE.CylinderGeometry(r,r,h-.07,28),[M.alu,capTopMat(col),M.alu],x,.07+(h-.07)/2,z,g);const t=mesh(new THREE.TorusGeometry(r*.97,.018,6,28),M.steelD,x,.16,z,g);t.rotation.x=Math.PI/2}
+function capRow(pts){const g=part('caps');pts.forEach(([x,z])=>cap(g,x,z))}
+capRow([...Array(8)].map((_,i)=>[-6.15,-10.0+i*.7]));
+capRow([...Array(6)].map((_,i)=>[9.4,-8.4+i*.8]));
+
+/* Power connectors */
+function holeTex(cols,rows,base,hole){return texMat(ctex(cols*48,rows*48,(g,w,h)=>{g.fillStyle=base;g.fillRect(0,0,w,h);for(let i=0;i<cols;i++)for(let j=0;j<rows;j++){const x=i*48+9,y=j*48+9,s=30,c=(i+j)%2?9:3;g.fillStyle=hole;g.beginPath();g.moveTo(x+c,y);g.lineTo(x+s-c,y);g.lineTo(x+s,y+c);g.lineTo(x+s,y+s-c);g.lineTo(x+s-c,y+s);g.lineTo(x+c,y+s);g.lineTo(x,y+s-c);g.lineTo(x,y+c);g.closePath();g.fill();g.fillStyle='rgba(210,200,170,.55)';g.fillRect(x+12,y+12,6,6)}}),.48)}
+{const g=part('eps'),m=std(0x161719,.45);bx(2.1,1.25,1.08,topMats(m,holeTex(4,2,'#161719','#030303')),-8.6,0,-14.35,g);bx(.62,.5,.18,m,-8.6,.55,-13.74,g);bx(.3,.18,.3,m,-8.6,1.0,-13.6,g)}
+{const g=part('atx24');bx(1.08,1.25,5.45,topMats(M.white,holeTex(2,12,'#e9e5da','#2c2b28')),10.9,0,-6.0,g);bx(.18,.5,.62,M.white,11.52,.55,-6.0,g);bx(.3,.18,.3,M.white,11.68,1.0,-6.0,g);[-2.6,2.6].forEach(d=>bx(1.16,.12,.08,M.white,10.9,0,-6+d,g))}
+
+/* Memory slots */
+const dimmTop={};
+function dTop(col,L){const k=col;if(dimmTop[k])return dimmTop[k];const S=160,w=Math.round(.66*S),h=Math.round(L*S);return dimmTop[k]=texMat(ctex(w,h,(g)=>{g.fillStyle=hex(col);g.fillRect(0,0,w,h);const o=w*.36;g.fillStyle='#050505';g.fillRect(o,6,w-2*o,h-12);g.fillStyle='#c79f45';for(let y=10;y<h-8;y+=6){g.fillRect(o+1,y,4,2.5);g.fillRect(w-o-5,y+3,4,2.5)}g.fillStyle=hex(col);g.fillRect(o,h*.56,w-2*o,10)}),.42)}
+[[4.4,0x18191b],[5.3,0x8e949b],[6.6,0x18191b],[7.5,0x8e949b]].forEach(([x,col])=>{const g=part('dimm'),z0=-13.6,z1=-.4,L=z1-z0-1.0,mat=std(col,.42);
+  bx(.66,.86,L,topMats(mat,dTop(col,L)),x,0,(z0+z1)/2,g);
+  [[z0+.26,-1],[z1-.26,1]].forEach(([z,s])=>{bx(.62,.5,.5,mat,x,0,z,g);const l=bx(.56,.72,.18,mat,x,.4,z+s*.07,g);l.rotation.x=s*.18;bx(.56,.1,.32,mat,x,1.08,z+s*.18,g)});
+});
+
+/* Fans, USB 3 header */
+fanHdr('fan',2.6,-14.4);fanHdr('fan',9.6,-14.4);fanHdr('fan',4.8,14.55);
+shroud(part('usb3'),2,10,10.9,-1.3,M.usb3,['1,9']);
+
+/* SATA ports */
+const sataFace=texMat(ctex(220,110,(g,w,h)=>{g.fillStyle='#161719';g.fillRect(0,0,w,h);g.fillStyle='#030303';g.fillRect(28,34,164,30);g.fillRect(28,34,22,56);g.fillStyle='#b8933f';for(let x=60;x<186;x+=11)g.fillRect(x,40,5,6)}),.45);
+[2.2,3.6,5.0,6.4].forEach(z=>{const g=part('sata');[0,1].forEach(l=>{bx(1.1,.5,1.02,[sataFace,M.black,M.black,M.black,M.black,M.black],10.85,l*.53,z,g)});bx(.9,.06,1.1,M.black,10.75,1.06,z,g)});
+
+/* PATA */
+shroud(part('pata'),2,20,10.9,11.9,std(0x161719,.45),['0,10']);
+
+/* Chipset heatsink */
+{const g=part('chipset');const top=texMat(ctex(400,400,(x,w,h)=>{x.fillStyle='#454b53';x.fillRect(0,0,w,h);for(let i=0;i<h;i+=2){x.fillStyle=`rgba(255,255,255,${.02+Math.random()*.04})`;x.fillRect(0,i,w,1)}x.strokeStyle='rgba(15,17,20,.75)';x.lineWidth=7;for(let i=-2;i<6;i++){x.beginPath();x.moveTo(i*90,h);x.lineTo(i*90+h,0);x.stroke()}x.fillStyle='#2c3036';x.fillRect(60,160,280,80);x.fillStyle='rgba(220,224,230,.85)';x.font='600 30px Arial';x.textAlign='center';x.textBaseline='middle';x.fillText('PCH',200,200)}),.38,.85);
+ bx(3.4,.12,3.4,M.chip,5,0,6.2,g);rbx(4,.55,4,.08,[M.aluD,M.aluD,top,M.aluD,M.aluD,M.aluD],5,.12,6.2,g);[[-1.75,-1.75],[1.75,1.75]].forEach(([a,b])=>cyl(.12,.7,M.steel,5+a,0,6.2+b,g,12))}
+
+/* Expansion slots */
+slot(part('pcie1'),2.5,-10,0,0x18191b,1.15);
+slot(part('pcie16'),8.9,-10,2.03,0x2a2d31,1.15,{metal:1,latch:1});
+slot(part('pcie4'),3.9,-10,6.1,0x18191b,1.15);
+slot(part('pcie8'),5.6,-10,8.13,0x18191b,1.15);
+slot(part('pci'),8.5,-9.5,10.16,0xeae6dc,6.5);
+
+/* M.2 SSD */
+{const g=part('m2');bx(.5,.4,2.3,M.black,-6.65,0,4.06,g);bx(.1,.06,1.9,M.gold,-6.42,.17,4.06,g);
+ const lab=texMat(ctex(860,200,(x,w,h)=>{x.fillStyle='#16191d';x.fillRect(0,0,w,h);x.fillStyle='#e9ecef';x.font='700 44px Arial';x.fillText('NVMe SSD',30,70);x.font='500 30px Arial';x.fillStyle='#aab1b8';x.fillText('1TB · M.2 2280 · PCIe Gen4 x4',30,120);x.fillStyle='#e9ecef';for(let i=0;i<90;i++){const bw=1+Math.random()*4;x.fillRect(560+i*3.2,150,bw*.6,34)}x.font='500 20px Arial';x.fillStyle='#8a929a';x.fillText('S/N 2K4M71Q0038',30,176)}),.5);
+ const pcbT=texMat(ctex(800,220,(x,w,h)=>{x.fillStyle='#0f2418';x.fillRect(0,0,w,h);x.fillStyle='#d5aa4c';for(let i=0;i<34;i++)x.fillRect(4,14+i*5.8,22,3.4);x.strokeStyle='rgba(80,160,110,.3)';x.lineWidth=2;for(let i=0;i<40;i++){x.beginPath();x.moveTo(30+Math.random()*740,Math.random()*h);x.lineTo(30+Math.random()*740,Math.random()*h);x.stroke()}x.fillStyle='#c9ccd0';x.beginPath();x.arc(w-14,h/2,12,0,7);x.fill()}),.5);
+ bx(8.0,.08,2.2,topMats(M.ssdPcb,pcbT),-2.4,.26,4.06,g);
+ const nand=texMat(ctex(200,200,(x,w,h)=>{x.fillStyle='#141517';x.fillRect(0,0,w,h);x.fillStyle='rgba(200,205,210,.7)';x.font='600 22px Arial';x.fillText('NAND',20,60);x.font='500 17px Arial';x.fillText('TLC 512G',20,95);x.fillText('2441 B5',20,125);x.beginPath();x.arc(26,170,8,0,7);x.fill()}),.5);
+ [[-4.7,1.5],[-2.8,1.5]].forEach(([px,s])=>bx(s,.12,1.5,topMats(M.chip,nand),px,.34,4.06,g));bx(.9,.12,.9,topMats(M.chip,nand),-.9,.34,4.06,g);
+ bx(5.6,.012,1.95,topMats(M.chip,lab),-3.0,.47,4.06,g);
+ cyl(.2,.32,M.brass,1.6,0,4.06,g,6);cyl(.32,.08,M.steel,1.6,.34,4.06,g,20);bx(.36,.02,.06,M.groove,1.6,.42,4.06,g);bx(.06,.02,.36,M.groove,1.6,.42,4.06,g)}
+
+/* Mini PCIe */
+{const g=part('minipcie');bx(3.0,.36,.48,topMats(M.black,slotTop(3.0,0x18191b)),-8.2,0,11.7,g);[-9.5,-6.9].forEach(x=>{cyl(.15,.5,M.steel,x,0,13.3,g,14);bx(.42,.08,.18,M.steel,x,.5,13.2,g)})}
+
+/* CMOS battery, clear jumper, BIOS chip */
+{const g=part('cmos');const top=texMat(ctex(256,256,(x,w,h)=>{const gr=x.createRadialGradient(100,90,10,128,128,128);gr.addColorStop(0,'#f4f6f8');gr.addColorStop(1,'#a9afb6');x.fillStyle=gr;x.fillRect(0,0,w,h);x.fillStyle='rgba(40,44,50,.75)';x.font='700 36px Arial';x.textAlign='center';x.fillText('CR2032',128,118);x.font='600 26px Arial';x.fillText('3V  +',128,156);x.strokeStyle='rgba(60,64,70,.5)';x.lineWidth=3;x.beginPath();x.arc(128,128,116,0,7);x.stroke()}),.22,1);
+ cyl(1.14,.24,M.black,1.8,0,11.2,g,40);mesh(new THREE.CylinderGeometry(1.0,1.0,.3,40),[M.coin,top,M.coin],1.8,.35,11.2,g);bx(.6,.08,.9,M.steel,1.8,.5,10.15,g);bx(.6,.4,.12,M.steel,1.8,.12,9.75,g)}
+{const g=part('clr');pins(g,3,1,3.6,12.2);rbx(.56,.58,.3,.05,M.jumper,3.6-.127,.2,12.2,g)}
+{const g=part('bios');const t=texMat(ctex(160,200,(x,w,h)=>{x.fillStyle='#131416';x.fillRect(0,0,w,h);x.fillStyle='rgba(200,205,210,.75)';x.font='600 22px Arial';x.fillText('25Q128',18,70);x.font='500 17px Arial';x.fillText('JVSQ',18,100);x.fillText('2338',18,126);x.beginPath();x.arc(26,170,8,0,7);x.fill()}),.5);
+ bx(1.0,.16,1.1,M.black,6.4,0,11.4,g);bx(.66,.24,.82,topMats(M.chip,t),6.4,.18,11.4,g);for(let i=0;i<4;i++)[-1,1].forEach(s=>bx(.1,.24,.06,M.tin,6.4+s*.37,.08,11.4-.38+i*.254,g))}
+
+/* Bottom headers */
+pins(part('audio'),5,2,-10.0,14.55,['3,0']);
+pins(part('com'),5,2,-7.6,14.55,['4,1']);
+pins(part('tpm'),7,2,-5.0,14.55,['1,1']);
+pins(part('usb2'),5,2,-2.4,14.55,['4,1']);
+pins(part('usb2'),5,2,-.6,14.55,['4,1']);
+pins(part('fpanel'),5,2,7.4,14.55,['4,1']);
+
+/* Rear I/O */
+const FX=-12.6;
+function face(g,w,h,y,z,mat,d=.03,x=FX){return bx(d,h,w,mat,x-d/2+.005,y,z,g)}
+function usbPort(g,y,z,tongue){face(g,1.38,.62,y-.04,z,M.nickel,.02,FX-.01);face(g,1.26,.5,y,z,M.groove,.03,FX-.02);face(g,1.0,.12,y+.22,z,tongue,.06,FX-.05)}
+const ioTop=texMat(ctex(240,200,(x,w,h)=>{x.fillStyle='#8e949b';x.fillRect(0,0,w,h);for(let i=0;i<h;i+=2){x.fillStyle=`rgba(255,255,255,${Math.random()*.06})`;x.fillRect(0,i,w,1)}x.fillStyle='#2a2d31';for(let i=0;i<6;i++)for(let j=0;j<4;j++){x.beginPath();x.arc(40+i*32,50+j*32,7,0,7);x.fill()}x.strokeStyle='rgba(0,0,0,.35)';x.lineWidth=4;x.strokeRect(6,6,w-12,h-12)}),.4,.9);
+function ioShell(z,w,h){const g=part('io');bx(2.4,h,w,M.steelD,-11.4,0,z,g);bx(2.36,.03,w-.08,topMats(M.steelD,ioTop),-11.4,h,z,g);return g}
+{const g=ioShell(-13.9,1.4,1.7);face(g,1.1,1.1,.4,-13.9,M.purple,.06,FX-.01);const h=cyl(.32,.08,M.groove,FX-.08,.95,-13.9,g,24);h.rotation.z=Math.PI/2;h.position.y=.95}
+{const g=ioShell(-12.25,1.5,1.7);usbPort(g,.2,-12.25,M.pBlack);usbPort(g,.92,-12.25,M.pBlack)}
+{const g=ioShell(-10.4,1.8,1.9);face(g,1.6,.7,.24,-10.4,M.nickel,.03,FX-.01);face(g,1.4,.45,.36,-10.4,M.groove,.04,FX-.03);face(g,1.6,.7,1.06,-10.4,M.nickel,.03,FX-.01);face(g,1.36,.5,1.16,-10.4,M.groove,.04,FX-.03)}
+{const g=ioShell(-8.1,2.0,3.0);usbPort(g,.18,-8.1,M.usb3);usbPort(g,.86,-8.1,M.usb3);face(g,1.5,1.4,1.5,-8.1,M.nickel,.03,FX-.01);face(g,1.2,1.06,1.64,-8.1,M.groove,.05,FX-.03);face(g,.24,.14,2.62,-8.1-.55,M.ledG,.05,FX-.03);face(g,.24,.14,2.62,-8.1+.55,M.ledA,.05,FX-.03)}
+{const g=ioShell(-5.9,1.6,1.9);face(g,1.3,.42,.22,-5.9,M.nickel,.03,FX-.01);face(g,1.14,.3,.28,-5.9,M.groove,.04,FX-.03);usbPort(g,1.05,-5.9,M.teal)}
+{const g=part('io');bx(2.4,2.7,1.9,M.pBlack,-11.4,0,-3.7,g);[[M.lblue,-.45,.55],[M.lime,-.45,1.35],[M.pink,-.45,2.15],[M.orange,.45,.55],[M.pBlack,.45,1.35],[M.greyJ,.45,2.15]].forEach(([m,dz,y])=>{const r=cyl(.32,.08,m,FX-.04,y,-3.7+dz,g,24);r.rotation.z=Math.PI/2;r.position.y=y;const hh=cyl(.15,.1,M.groove,FX-.06,y,-3.7+dz,g,16);hh.rotation.z=Math.PI/2;hh.position.y=y})}
+
+/* Support chips, crystal, audio caps */
+const CHIPS=[];
+function ic(x,z,w,d,lab,legs,lab2){const t=texMat(ctex(Math.round(w*180),Math.round(d*180),(c,W,H)=>{c.fillStyle='#141517';c.fillRect(0,0,W,H);c.fillStyle='rgba(200,205,210,.68)';c.font=`600 ${Math.round(W*.14)}px Arial`;c.textAlign='center';c.fillText(lab,W/2,H*.45);c.font=`500 ${Math.round(W*.1)}px Arial`;c.fillText(lab2||'2342 TW',W/2,H*.64);c.beginPath();c.arc(W*.15,H*.82,W*.04,0,7);c.fill()}),.55);
+  bx(w,.13,d,topMats(M.chip,t),x,0,z);CHIPS.push([x,z,w,d]);
+  if(legs){const n=Math.floor((w-.16)/.08),im=new THREE.InstancedMesh(new THREE.BoxGeometry(.035,.04,.12),M.tin,n*4),m=new THREE.Matrix4(),q=new THREE.Quaternion(),k=[0];let i=0;const up=new THREE.Vector3(0,1,0),sc=new THREE.Vector3(1,1,1);
+    for(let s=0;s<4;s++){q.setFromAxisAngle(up,s*Math.PI/2);for(let j=0;j<n;j++){const o=(j-(n-1)/2)*.08,rr=w/2+.05;const v=s===0?[o,rr]:s===1?[rr,o]:s===2?[o,-rr]:[-rr,o];m.compose(new THREE.Vector3(x+v[0],.02,z+v[1]),q,sc);im.setMatrixAt(i++,m)}}
+    im.castShadow=true;G.add(im)}}
+ic(-8.9,-1.15,.8,.8,'LAN','', '2.5GbE');ic(7.7,9.4,1.3,1.3,'SIO',1,'8728E');ic(-3.5,12.6,.85,.85,'HDA',1,'CODEC');ic(-.8,-1.4,.65,.65,'PWM','', '6+2');ic(-8.5,-2.6,.55,.55,'CLK','');ic(4.2,12.9,.6,.6,'EC','');
+{const xm=std(0xd7dade,.25,1);rbx(1.0,.36,.42,.15,xm,2.15,0,7.9);CHIPS.push([2.15,7.9,1,.42])}
+{const g=G;[[-11.3,9.2,'#b08a2a'],[-11.3,10.0,'#b08a2a'],[-11.3,10.8,'#b08a2a']].forEach(([x,z,c])=>cap(g,x,z,.25,.62,c))}
+
+/* Tone down environment reflections on plastics */
+G.traverse(o=>{if(o.material){[].concat(o.material).forEach(m=>{if(m.isMeshStandardMaterial)m.envMapIntensity=m.metalness>.5?.55:.4})}});
+
+/* Hit boxes and highlights */
+const HITS=[],HL={},BOXES={};
+const hlCol={hover:0xffc531,sel:0xffc531,ok:0x2fbf71,bad:0xff5a5a,done:0x2fbf71};
+function boxOf(g){const b=new THREE.Box3();g.updateMatrixWorld(true);g.traverse(o=>{if(o.isMesh&&!o.isInstancedMesh){o.geometry.computeBoundingBox();b.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld))}});return b}
+Object.entries(parts).forEach(([id,gs])=>{
+  HL[id]={fill:new THREE.MeshBasicMaterial({color:0xffc531,transparent:true,opacity:.2,depthWrite:false}),edge:new THREE.LineBasicMaterial({color:0xffc531,transparent:true}),objs:[]};BOXES[id]=[];
+  gs.forEach(g=>{const b=boxOf(g);b.expandByScalar(.1);b.max.y=Math.max(b.max.y,.75);b.min.y=Math.min(b.min.y,0);
+    const s=new THREE.Vector3();b.getSize(s);s.x=Math.max(s.x,.6);s.z=Math.max(s.z,.6);const c=new THREE.Vector3();b.getCenter(c);
+    const geo=new THREE.BoxGeometry(s.x,s.y,s.z);
+    const h=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({visible:false}));h.position.copy(c);h.userData.id=id;scene.add(h);HITS.push(h);
+    const f=new THREE.Mesh(geo,HL[id].fill);f.position.copy(c);f.visible=false;f.renderOrder=2;scene.add(f);
+    const ed=new THREE.LineSegments(new THREE.EdgesGeometry(geo),HL[id].edge);ed.position.copy(c);ed.visible=false;ed.renderOrder=3;scene.add(ed);
+    HL[id].objs.push(f,ed);BOXES[id].push(new THREE.Box3().setFromCenterAndSize(c,s));});
+});
+
+/* Surface-mount parts (placed in clusters around everything else) */
+const OCC=[];
+Object.values(BOXES).flat().forEach(b=>OCC.push([b.min.x+.04,b.min.z+.04,b.max.x-.04,b.max.z-.04]));
+CHIPS.forEach(([x,z,w,d])=>OCC.push([x-w/2-.12,z-d/2-.12,x+w/2+.12,z+d/2+.12]));
+[[-11.3,9.2],[-11.3,10.0],[-11.3,10.8]].forEach(([x,z])=>OCC.push([x-.3,z-.3,x+.3,z+.3]));
+const free=(x0,z0,x1,z1)=>x0>-12+.0&&x1<12&&z0>-15.05&&z1<15.05&&!OCC.some(o=>x1>o[0]&&x0<o[2]&&z1>o[1]&&z0<o[3]);
+const SMD=[];
+seed=29;
+for(let c=0;c<230;c++){
+  const cx=-11.6+rnd()*23.2,cz=-14.7+rnd()*29.4,rot=rnd()<.5,rows=1+Math.floor(rnd()*3),n=2+Math.floor(rnd()*8),type=rnd()<.55?'R':'C',big=rnd()<.25;
+  for(let r=0;r<rows;r++)for(let i=0;i<n;i++){
+    const L=big?.2:.16,W=big?.11:.085,pa=.22,pb=.3;const a=i*pa,b=r*pb;const x=cx+(rot?b:a),z=cz+(rot?a:b);
+    const hx=(rot?W:L)/2+.04,hz=(rot?L:W)/2+.04;
+    if(!free(x-hx,z-hz,x+hx,z+hz))continue;SMD.push({x,z,rot,type,L,W});OCC.push([x-hx,z-hz,x+hx,z+hz]);
+  }
+}
+{const body=new THREE.BoxGeometry(1,1,1),q=new THREE.Quaternion(),up=new THREE.Vector3(0,1,0),m=new THREE.Matrix4();
+ const R=SMD.filter(s=>s.type==='R'),C=SMD.filter(s=>s.type==='C');
+ function inst(list,mat,fn){const im=new THREE.InstancedMesh(body,mat,list.length);list.forEach((s,i)=>{const[sx,sy,sz,y]=fn(s);q.setFromAxisAngle(up,s.rot?Math.PI/2:0);m.compose(new THREE.Vector3(s.x,y,s.z),q,new THREE.Vector3(sx,sy,sz));im.setMatrixAt(i,m)});im.castShadow=false;im.receiveShadow=true;G.add(im)}
+ inst(SMD,M.tin,s=>[s.L,s.W*.6,s.W*.92,s.W*.3]);
+ inst(R,M.smdR,s=>[s.L*.62,s.W*.62,s.W*.95,s.W*.31]);
+ inst(C,M.smdC,s=>[s.L*.7,s.W*.7,s.W*.96,s.W*.35]);
+}
+
+/* PCB texture (drawn after parts so silkscreen outlines and pads follow them) */
+const SILK=[['LGA1700',-2.5,-4.55],['CPU_FAN',2.6,-13.65,0,22],['SYS_FAN2',9.6,-13.65,0,22],['SYS_FAN1',4.8,13.85,0,22],['ATX_12V',-8.6,-13.35,0,22],['ATX',10.05,-6,-90],
+ ['DDR4_A1',4.4,-14.35,0,15],['DDR4_A2',5.3,-14.75,0,15],['DDR4_B1',6.6,-14.35,0,15],['DDR4_B2',7.5,-14.75,0,15],['F_USB30',10.1,-1.3,-90,20],
+ ['SATA3_0/1',10.0,2.2,-90,17],['SATA3_2/3',10.0,3.6,-90,17],['SATA3_4/5',10.0,5.0,-90,17],['SATA3_6/7',10.0,6.4,-90,17],
+ ['PCIEX1_1',-6.3,0,0,22],['PCIEX16',.75,2.03],['M2A_SOCKET',-2.6,5.45,0,22],['PCIEX4',-4.9,6.1],['PCIEX8',-3.3,8.13],['PCI1',.15,10.16],['MPCIE',-8.2,12.35,0,22],
+ ['BAT',1.8,9.75,0,22],['CLR_CMOS',3.6,12.85,0,18],['BIOS',6.4,10.55,0,20],['IDE',10.05,11.9,-90],['F_AUDIO',-10,13.95,0,19],['COM',-7.6,13.95,0,19],['TPM',-5,13.95,0,19],['F_USB1',-2.4,13.95,0,19],['F_USB2',-.6,13.95,0,19],['F_PANEL',7.4,13.95,0,19],['PW  RST  HD',7.4,15.02,0,13],
+ ['LAB-ATX  REV 1.02',-1.0,-2.75,0,24],['MADE IN TAIWAN',6.0,-.05,0,15],['E494712  94V-0',8.6,14.95,0,13]];
+const NOOUT=new Set(['standoff','caps','io','vrm','m2','cmos']);
+const W=Math.round(BW*S),H=Math.round(BD*S),P=(x,z)=>[(x+BW/2)*S,(z+BD/2)*S];
+/* Copper geometry, shared by the colour and bump maps */
+const TR=[];
+{seed=7;
+ const pl=(pts,w,a=1)=>TR.push({pts:pts.map(([x,z])=>P(x,z)),w,a});
+ const bus=(pts,n,sp,w=.032)=>{for(let k=0;k<n;k++){const o=(k-(n-1)/2)*sp;pl(pts.map(([x,z],i)=>{const p=pts[Math.max(0,i-1)],q=pts[Math.min(pts.length-1,i+1)];const dx=q[0]-p[0],dz=q[1]-p[1],l=Math.hypot(dx,dz)||1;return[x-dz/l*o,z+dx/l*o]}),w)}};
+ bus([[-.4,-9.3],[1.2,-9.3],[2.2,-8.3],[8.6,-8.3]],16,.075);
+ bus([[-.4,-6.4],[1.6,-6.4],[2.4,-5.6],[8.6,-5.6]],16,.075);
+ bus([[-3.2,-4.6],[-3.2,-2.2],[-4.6,-.8],[-4.6,1.5]],14,.075);
+ bus([[-1.4,-4.6],[-1.4,-3.0],[.4,-1.2],[.4,1.5]],8,.075);
+ bus([[7.1,5.6],[8.4,5.6],[9.6,4.4],[10.3,4.4]],12,.07);
+ bus([[5.2,8.3],[5.2,9.6],[4.0,10.8],[4.0,13.6]],8,.07);
+ bus([[3.0,7.0],[1.0,7.0],[-.4,8.4],[-1.2,8.4]],10,.07);
+ bus([[-10.0,-3.0],[-9.4,-3.0],[-9.4,-.9]],6,.07);
+ bus([[-6.5,4.1],[-7.2,4.1],[-8.4,2.9],[-8.4,1.3]],8,.07);
+ bus([[7.2,7.0],[9.0,8.8],[9.0,9.6]],6,.07);
+ for(let i=0;i<300;i++){let x=-12+rnd()*24,z=-15+rnd()*30;const pts=[[x,z]];let d=Math.floor(rnd()*8);const n=2+Math.floor(rnd()*3);for(let k=0;k<n;k++){d=(d+(rnd()<.5?1:7))%8;const L=.4+rnd()*2.6,a=d*Math.PI/4;x+=Math.cos(a)*L;z+=Math.sin(a)*L;pts.push([x,z])}pl(pts,.025+rnd()*.04,.8)}
+}
+const POURS=[[-11.8,-15,-6.6,-9.8],[7.8,-15,12,-9.2],[-12,6.8,-10.2,14.9],[3.2,9.2,9.6,14.9],[-1.2,-2.4,2.6,-.4]];
+const VIAS=[];{seed=19;for(let i=0;i<900;i++)VIAS.push([-12+rnd()*24,-15+rnd()*30]);for(let i=0;i<14;i++)VIAS.push([-4.9+i*.36,-4.3]);
+ for(let k=0;k<60;k++){const a=k/60*Math.PI*2;VIAS.push([-2.5+Math.cos(a)*3.25,-7.5+Math.sin(a)*3.45])}}
+function drawCopper(g,bump){
+  POURS.forEach(([x0,z0,x1,z1])=>{const[a,b]=P(x0,z0),[c,d]=P(x1,z1),ch=40;g.fillStyle=bump?'#3a3a3a':'rgba(40,118,66,.3)';g.beginPath();g.moveTo(a+ch,b);g.lineTo(c-ch,b);g.lineTo(c,b+ch);g.lineTo(c,d-ch);g.lineTo(c-ch,d);g.lineTo(a+ch,d);g.lineTo(a,d-ch);g.lineTo(a,b+ch);g.closePath();g.fill()});
+  g.lineCap='round';g.lineJoin='round';
+  TR.forEach(t=>{g.strokeStyle=bump?'#8a8a8a':`rgba(58,150,88,${.3*t.a})`;g.lineWidth=t.w*S;g.beginPath();t.pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.stroke()});
+  VIAS.forEach(([x,z])=>{const[px,py]=P(x,z);g.fillStyle=bump?'#b0b0b0':'rgba(110,165,125,.35)';g.beginPath();g.arc(px,py,3,0,7);g.fill();g.fillStyle=bump?'#404040':'#0c2a17';g.beginPath();g.arc(px,py,1.3,0,7);g.fill()});
+}
+function pcbCanvas(silk){
+  return ctex(W,H,(g)=>{
+    g.fillStyle='#14492a';g.fillRect(0,0,W,H);
+    seed=3;for(let i=0;i<70;i++){const x=rnd()*W,y=rnd()*H,r=200+rnd()*600,gr=g.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,`rgba(${rnd()<.5?'40,110,64':'14,60,34'},${.18+rnd()*.15})`);gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(x-r,y-r,2*r,2*r)}
+    drawCopper(g,false);
+    // SMD pads
+    g.fillStyle='#b9c0c6';SMD.forEach(s=>{const[px,py]=P(s.x,s.z),l=s.L*S,w=s.W*S*1.15;g.save();g.translate(px,py);if(s.rot)g.rotate(Math.PI/2);g.fillRect(-l/2-3,-w/2,l*.34,w);g.fillRect(l/2+3-l*.34,-w/2,l*.34,w);g.restore()});
+    // empty footprints
+    seed=41;g.strokeStyle='rgba(240,240,232,.6)';g.lineWidth=2;for(let i=0;i<160;i++){const x=-11.8+rnd()*23.6,z=-14.8+rnd()*29.6,rot=rnd()<.5;if(!free(x-.14,z-.14,x+.14,z+.14))continue;const[px,py]=P(x,z);g.save();g.translate(px,py);if(rot)g.rotate(Math.PI/2);g.fillStyle='#aab2b9';g.fillRect(-13,-5,7,10);g.fillRect(6,-5,7,10);g.strokeRect(-16,-8,32,16);g.restore()}
+    // mounting holes
+    HOLES.forEach(([x,z])=>{const[px,py]=P(x,z);g.fillStyle='#c7ccd1';g.beginPath();g.arc(px,py,.62*S,0,7);g.fill();g.fillStyle='#14492a';g.beginPath();g.arc(px,py,.5*S,0,7);g.fill();for(let k=0;k<8;k++){const a=k*Math.PI/4;g.fillStyle='#c7ccd1';g.beginPath();g.arc(px+Math.cos(a)*.56*S,py+Math.sin(a)*.56*S,4,0,7);g.fill()}});
+    // silkscreen outlines
+    g.strokeStyle='rgba(240,242,236,.88)';g.lineWidth=3;
+    Object.entries(BOXES).forEach(([id,bs])=>{if(NOOUT.has(id))return;bs.forEach(b=>{const[x0,y0]=P(b.min.x+.04,b.min.z+.04),[x1,y1]=P(b.max.x-.04,b.max.z-.04);g.strokeRect(x0,y0,x1-x0,y1-y0)})});
+    CHIPS.forEach(([x,z,w,d])=>{const[x0,y0]=P(x-w/2-.14,z-d/2-.14),[x1,y1]=P(x+w/2+.14,z+d/2+.14);g.lineWidth=2.5;g.strokeRect(x0,y0,x1-x0,y1-y0);g.fillStyle='rgba(240,242,236,.88)';g.beginPath();g.arc(x0-6,y1+6,4,0,7);g.fill()});
+    [[-11.3,9.2],[-11.3,10.0],[-11.3,10.8],...Array(8).fill(0).map((_,i)=>[-6.15,-10+i*.7]),...Array(6).fill(0).map((_,i)=>[9.4,-8.4+i*.8])].forEach(([x,z])=>{const[px,py]=P(x,z);g.lineWidth=2.5;g.beginPath();g.arc(px,py,.33*S,0,7);g.stroke()});
+    if(silk){
+      g.fillStyle='#f0f2ec';g.textAlign='center';g.textBaseline='middle';
+      SILK.forEach(([t,x,z,rot,sz])=>{const[px,py]=P(x,z);g.save();g.translate(px,py);g.rotate((rot||0)*Math.PI/180);g.font=`700 ${sz||26}px "IBM Plex Sans Condensed","Arial Narrow",Arial,sans-serif`;g.fillText(t,0,0);g.restore()});
+      seed=53;g.font='600 11px "IBM Plex Sans Condensed","Arial Narrow",Arial';g.fillStyle='rgba(240,242,236,.8)';
+      SMD.forEach((s,i)=>{if(i%5)return;const[px,py]=P(s.x+(s.rot?.17:0),s.z+(s.rot?0:.15));g.fillText((s.type==='R'?'R':'C')+(100+Math.floor(rnd()*800)),px,py)});
+    }
+  });
+}
+let texOn,texOff;
+const bumpTex=ctex(Math.round(W/2),Math.round(H/2),(g,w,h)=>{g.fillStyle='#202020';g.fillRect(0,0,w,h);g.scale(.5,.5);drawCopper(g,true)},false);
+pcbMat.bumpMap=bumpTex;pcbMat.bumpScale=.012;
+function buildTex(){texOn&&texOn.dispose();texOff&&texOff.dispose();texOn=pcbCanvas(true);texOff=pcbCanvas(false);setSilk($('#silk').checked)}
+function setSilk(on){pcbMat.map=on?texOn:texOff;pcbMat.needsUpdate=true}
+try{const v=localStorage.getItem('mblab-silk');if(v==='0')$('#silk').checked=false}catch(_){}
+buildTex();
+if(document.fonts&&document.fonts.load)document.fonts.load('700 26px "IBM Plex Sans Condensed"').then(buildTex).catch(()=>{});
+$('#silk').onchange=e=>{setSilk(e.target.checked);try{localStorage.setItem('mblab-silk',e.target.checked?'1':'0')}catch(_){}};
+
+/* Tags */
+const tagsEl=$('#tags'),tagEls={};
+function anchor(id){const b=BOXES[id][0];return new THREE.Vector3((b.min.x+b.max.x)/2,b.max.y+.15,(b.min.z+b.max.z)/2)}
+function wantedTags(){
+  const s=new Set();
+  if(mode==='learn'){if($('#allTags').checked)T.forEach(t=>s.add(t.id));if(sel)s.add(sel)}
+  else if(mode==='lab')lab.placed.forEach(id=>{if(BOXES[id])s.add(id)});
+  else if(fix.solved&&sel)s.add(sel);
+  return s;
+}
+function refreshTags(){
+  const w=wantedTags();
+  Object.keys(tagEls).forEach(id=>{if(!w.has(id)){tagEls[id].remove();delete tagEls[id]}});
+  w.forEach(id=>{if(!tagEls[id]){const d=document.createElement('div');d.className='tag';d.textContent=BY[id].c;d.dataset.id=id;d.onclick=()=>{if(mode==='learn')select(id);else{cur=id;renderInfo();renderPanel()}};tagsEl.appendChild(d);tagEls[id]=d}
+    tagEls[id].classList.toggle('sel',id===sel||id===cur);tagEls[id].classList.toggle('ok',mode==='lab')});
+}
+$('#allTags').onchange=()=>refreshTags();
+const tv=new THREE.Vector3();
+function placeTags(){const w=stage.clientWidth,h=stage.clientHeight;for(const id in tagEls){tv.copy(anchor(id)).project(cam);const el=tagEls[id];if(tv.z>1){el.style.display='none';continue}el.style.display='';el.style.transform=`translate(${(tv.x*.5+.5)*w}px,${(-tv.y*.5+.5)*h}px) translate(-50%,-100%) translateY(-4px)`}}
+
+/* Highlight painting */
+const flashes={};
+function paint(){
+  for(const id in HL){
+    let st=flashes[id]?flashes[id].s:null;
+    if(!st&&id===hoverId)st='hover';
+    if(!st&&id===sel&&mode!=='lab')st='sel';
+    if(!st&&mode==='lab'&&lab.placed.has(id))st='done';
+    const h=HL[id];h.objs.forEach(o=>o.visible=!!st);
+    if(st){h.fill.color.setHex(hlCol[st]);h.edge.color.setHex(hlCol[st]);h.fill.opacity=st==='done'?.06:st==='hover'?.16:.28;h.edge.opacity=st==='done'?.5:1}
+  }
+}
+
+/* Camera */
+const VIEWS={home:[-19,46,42,0,0,.6],top:[0,70,.01,0,0,0],side:[-35,14,32,0,0,0]};
+let tw=null;
+function viewPos(n){const v=VIEWS[n],a=cam.aspect,k=a<1.25?Math.pow(1.25/a,.85):1;const t=new THREE.Vector3(v[3],v[4],v[5]);return [new THREE.Vector3(v[0],v[1],v[2]).sub(t).multiplyScalar(k).add(t),t]}
+function tweenTo(p,t){const rm=matchMedia('(prefers-reduced-motion: reduce)').matches;if(rm){cam.position.copy(p);ctl.target.copy(t);return}tw={t0:performance.now(),fp:cam.position.clone(),ft:ctl.target.clone(),tp:p,tt:t}}
+function view(n){const[p,t]=viewPos(n);tweenTo(p,t)}
+function focus(id){if(!BOXES[id])return;const b=BOXES[id][0].clone();BOXES[id].forEach(x=>b.union(x));const c=new THREE.Vector3();b.getCenter(c);c.y=0;const off=cam.position.clone().sub(ctl.target);const sz=new THREE.Vector3();b.getSize(sz);const d=Math.min(Math.max(26,Math.max(sz.x,sz.z)*2.4),42)*(cam.aspect<1.25?1.3:1);off.setLength(d);tweenTo(c.clone().add(off),c)}
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>view(b.dataset.view));
+
+/* Zoom toward the cursor (mouse wheel / trackpad), so any part of the board can be examined closely */
+const zr=new THREE.Raycaster(),zn=new THREE.Vector2(),zPlane=new THREE.Plane(new THREE.Vector3(0,1,0),-.3),zp=new THREE.Vector3();
+stage.addEventListener('wheel',e=>{
+  if(!ctl.enabled||e.target!==cv)return;e.preventDefault();e.stopPropagation();tw=null;
+  const r=cv.getBoundingClientRect();zn.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);zr.setFromCamera(zn,cam);
+  const hit=zr.intersectObjects(HITS,false);if(hit.length)zp.copy(hit[0].point);else if(!zr.ray.intersectPlane(zPlane,zp))return;
+  let dy=e.deltaY*(e.deltaMode===1?33:e.deltaMode===2?400:1);dy=Math.max(-240,Math.min(240,dy));
+  const d=cam.position.distanceTo(ctl.target),nd=Math.max(ctl.minDistance,Math.min(ctl.maxDistance,d*Math.exp(dy*.0012))),k=nd/d;
+  cam.position.sub(zp).multiplyScalar(k).add(zp);ctl.target.sub(zp).multiplyScalar(k).add(zp);
+},{capture:true,passive:false});
+/* Keep the orbit point on or near the board while moving around */
+const LIM={x:13.5,z:17};
+function clampTarget(){const t=ctl.target,o=t.clone();t.x=Math.max(-LIM.x,Math.min(LIM.x,t.x));t.z=Math.max(-LIM.z,Math.min(LIM.z,t.z));t.y=Math.max(0,Math.min(2.5,t.y));if(!o.equals(t))cam.position.add(t.clone().sub(o))}
+
+/* Picking + pointer */
+const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();
+function pick(x,y){const r=cv.getBoundingClientRect();if(x<r.left||x>r.right||y<r.top||y>r.bottom)return null;ndc.set((x-r.left)/r.width*2-1,-((y-r.top)/r.height)*2+1);ray.setFromCamera(ndc,cam);const h=ray.intersectObjects(HITS,false);return h.length?h[0].object.userData.id:null}
+let down=null;
+cv.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY}});
+cv.addEventListener('pointerup',e=>{if(!down||drag)return;const moved=Math.hypot(e.clientX-down.x,e.clientY-down.y);down=null;if(moved>6)return;const id=pick(e.clientX,e.clientY);boardClick(id)});
+cv.addEventListener('pointermove',e=>{
+  if(drag||e.buttons)return;const id=pick(e.clientX,e.clientY);if(id!==hoverId){hoverId=id;paint()}
+  cv.classList.toggle('pt',!!id);
+  const showName=id&&(mode==='learn'||(mode==='lab'&&lab.placed.has(id))||(mode==='fix'&&fix.solved));
+  if(showName&&e.pointerType==='mouse'){const r=stage.getBoundingClientRect();hov.textContent=BY[id].c;hov.style.display='block';hov.style.left=(e.clientX-r.left+14)+'px';hov.style.top=(e.clientY-r.top+14)+'px'}else hov.style.display='none';
+});
+cv.addEventListener('pointerleave',()=>{if(!drag){hoverId=null;paint()}hov.style.display='none'});
+function boardClick(id){
+  $('#hint').style.display='none';
+  if(mode==='learn'){if(id)select(id);return}
+  if(mode==='lab'){
+    if(!id)return;
+    if(armed){attempt(armed,id);return}
+    if(lab.placed.has(id)){cur=id;renderInfo();renderPanel();return}
+    toast('<b>Pick a label first</b>Drag one from the tray onto this part, or tap a label and then tap the board.','',3800);return}
+  if(id)answer(id);
+}
+
+/* Hooks for the UI */
+api={
+  pick,controls:on=>ctl.enabled=on,
+  hover:id=>{if(id!==hoverId){hoverId=id;paint()}},
+  flash:(id,s,ms,doFocus)=>{if(!HL[id])return;clearTimeout(flashes[id]&&flashes[id].t);flashes[id]={s,t:setTimeout(()=>{delete flashes[id];paint()},ms)};paint();if(doFocus)focus(id)},
+  focus,view,silk:on=>setSilk(on),
+  refresh:()=>{refreshTags();paint()}
+};
+
+/* Resize + loop */
+function size(){const w=stage.clientWidth,h=stage.clientHeight;ren.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+new ResizeObserver(size).observe(stage);size();
+{const[p,t]=viewPos('home');cam.position.copy(p);ctl.target.copy(t)}
+function loop(now){
+  requestAnimationFrame(loop);
+  if(tw){const k=Math.min(1,(now-tw.t0)/650),e=k<.5?2*k*k:1-((-2*k+2)**2)/2;cam.position.lerpVectors(tw.fp,tw.tp,e);ctl.target.lerpVectors(tw.ft,tw.tt,e);if(k>=1)tw=null}
+  clampTarget();ctl.update();placeTags();ren.render(scene,cam);
+}
+requestAnimationFrame(loop);
+$('#loading').remove();
+renderAll();
+}
+}
+</script>
+</body>
+</html>
